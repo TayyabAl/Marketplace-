@@ -44,7 +44,7 @@ fun OrdersScreen(nav: NavHostController) {
     var filter by remember { mutableStateOf("open") }
     val goal = remember(orders, listings, s) { app.repo.goal(orders, listings, s) }
     val shown = orders.filter { when (filter) { "open" -> it.status in OrderStatus.open; "" -> true; else -> it.status == filter } }
-    Page("Orders", "Inquiry → Confirm → Supplier → Courier → Delivered", fab = {
+    Page("Orders", "Inquiry → Confirm → Supplier → Courier → Delivered", onBack = { nav.popBackStack() }, fab = {
         FloatingActionButton(onClick = { nav.navigate(Routes.order()) }, containerColor = Gold, contentColor = Navy) { Icon(Icons.Outlined.Add, "New") }
     }) { pad ->
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -185,7 +185,7 @@ fun ProfileScreen(nav: NavHostController) {
     var undercut by remember { mutableStateOf(Money.toEditText(s.undercut)) }
     var maxPrice by remember { mutableStateOf(Money.toEditText(s.maxItemPrice)) }
     var seeds by remember { mutableStateOf(s.seeds) }
-    Page("Profile & settings") { pad ->
+    Page("Profile & settings", onBack = { nav.popBackStack() }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Section("Business")
             Field(name, { name = it }, "Business naam")

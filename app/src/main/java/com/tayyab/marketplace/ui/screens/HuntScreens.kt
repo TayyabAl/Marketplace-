@@ -54,19 +54,30 @@ private fun ago(t: Long?): String {
 
 @Composable
 fun HuntScreen(nav: NavHostController, initialQ: String) {
-    var tab by rememberSaveable { mutableStateOf(if (initialQ.isNotBlank()) "you" else "you") }
     var keyword by rememberSaveable { mutableStateOf(initialQ) }
-    Page("Product Hunt", "Trending + zero investment + profit") { pad ->
+    Page("Step 1 • Product Hunt", "Trending + zero investment + profit", onBack = if (initialQ.isNotBlank()) ({ nav.popBackStack(); Unit }) else null) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
-            Box(Modifier.padding(horizontal = 16.dp)) {
-                ChipRow(listOf("you" to "🔥 For You", "trends" to "📈 Trends", "ads" to "📣 FB Ads", "suppliers" to "🏬 Suppliers"), tab) { tab = it }
+            Row(Modifier.padding(horizontal = 16.dp).horizontalScrollSafe(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton("📈 Trends", onClick = { nav.navigate(Routes.huntSub("trends")) })
+                GhostButton("📣 FB Ads", onClick = { nav.navigate(Routes.huntSub("ads")) })
+                GhostButton("🏬 Suppliers", onClick = { nav.navigate(Routes.huntSub("suppliers")) })
             }
-            Gap(8.dp)
+            Gap(10.dp)
+            ForYouTab(nav, keyword) { keyword = it }
+        }
+    }
+}
+
+/** Idea sources behind Step 1 (trends, FB ads, supplier database). */
+@Composable
+fun HuntSubScreen(nav: NavHostController, tab: String) {
+    val title = when (tab) { "trends" -> "Trends — kya bik raha hai"; "ads" -> "FB Ads — winning products"; else -> "Supplier database" }
+    Page(title, "Step 1 • Product Hunt", onBack = { nav.popBackStack() }) { pad ->
+        Box(Modifier.fillMaxSize().padding(pad)) {
             when (tab) {
-                "trends" -> TrendsTab(nav) { k -> keyword = k; tab = "you" }
+                "trends" -> TrendsTab(nav) { k -> nav.navigate(Routes.hunt(k)) }
                 "ads" -> AdsTab(nav)
-                "suppliers" -> SuppliersList(nav)
-                else -> ForYouTab(nav, keyword) { keyword = it }
+                else -> SuppliersList(nav)
             }
         }
     }
@@ -424,7 +435,7 @@ fun OpportunityScreen(nav: NavHostController, itemId: Long) {
         o = r; loading = false
         if (r != null) { if (priceTxt.isBlank()) priceTxt = Money.toEditText(r.price); if (costTxt.isBlank()) costTxt = Money.toEditText(r.item.price) }
     }
-    Page("Price Lab", o?.item?.storeName, onBack = { nav.popBackStack() }) { pad ->
+    Page("Step 1 • Product check", o?.item?.storeName, onBack = { nav.popBackStack() }) { pad ->
         val op = o
         if (op == null) {
             Box(Modifier.fillMaxSize().padding(pad), contentAlignment = Alignment.Center) { if (loading) CircularProgressIndicator(color = Gold) else Text("Product nahi mila", color = Muted) }
@@ -530,13 +541,13 @@ fun OpportunityScreen(nav: NavHostController, itemId: Long) {
                 Text("Tareeqa: pehle listing → customer confirm (number + address) → supplier se khareed → courier. Mehngi cheez par advance zaroor lein.",
                     color = Muted, style = MaterialTheme.typography.labelSmall)
             }
-            GoldButton(if (busy) "Ban raha hai…" else "Mini Store mein lagao", Modifier.fillMaxWidth(), Icons.Outlined.AddBusiness, enabled = !busy) {
+            GoldButton(if (busy) "Tayyar ho raha hai…" else "Ye product chuno → Step 2", Modifier.fillMaxWidth(), Icons.Outlined.ArrowForward, enabled = !busy) {
                 busy = true
                 scope.launch {
                     val id = app.repo.createListing(op.copy(plan = op.plan.copy(recommended = op.plan.recommended.copy(price = price, profit = profit))))
                     busy = false
-                    ctx.toast("Store mein add — ab poster / video banayein")
-                    nav.navigate(Routes.listing(id))
+                    ctx.toast("Step 2: price aur description pakki karein")
+                    nav.navigate(Routes.journey(id, 2))
                 }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

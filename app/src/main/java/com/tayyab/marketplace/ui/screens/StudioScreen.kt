@@ -63,13 +63,13 @@ private suspend fun productBitmap(app: MarketApp, ref: String, cutout: Boolean):
     when (val r = BgRemover.cutout(b)) { is BgResult.Ok -> runCatching { trim(r.cutout) }.getOrDefault(r.cutout); is BgResult.Fail -> b }
 }
 
+/** Step 3 — poster + video ad for one listing. */
 @Composable
-fun StudioScreen(nav: NavHostController, listingId: Long) {
+fun StudioContent(l: Listing) {
     val app = LocalApp.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val s by app.settings.state.collectAsState()
-    val l0 by remember { app.repo.listing(listingId) }.collectAsState(initial = null)
     var mode by remember { mutableStateOf("poster") }
     var format by remember { mutableStateOf(PosterFormat.STATUS) }
     var template by remember { mutableStateOf(s.posterTemplate) }
@@ -82,9 +82,7 @@ fun StudioScreen(nav: NavHostController, listingId: Long) {
     var busy by remember { mutableStateOf<String?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
     var videoPath by remember { mutableStateOf<String?>(null) }
-    val l = l0
-
-    LaunchedEffect(l?.id) { if (l != null && imageRef.isBlank()) { imageRef = l.mainImage.orEmpty(); videoPath = l.videoFile.ifBlank { null } } }
+    LaunchedEffect(l.id) { if (imageRef.isBlank() || imageRef !in l.imageList) { imageRef = l.mainImage.orEmpty() }; videoPath = l.videoFile.ifBlank { null } }
     LaunchedEffect(imageRef, cutout) { imgBusy = true; product = productBitmap(app, imageRef, cutout); imgBusy = false }
 
     fun spec(l: Listing, f: String) = PosterSpec(
@@ -94,14 +92,13 @@ fun StudioScreen(nav: NavHostController, listingId: Long) {
     )
 
     LaunchedEffect(l, format, template, badge, product, mode) {
-        if (l == null || mode != "poster") return@LaunchedEffect
+        if (mode != "poster") return@LaunchedEffect
         delay(200)
         preview = withContext(Dispatchers.Default) { app.posters.render(spec(l, format), product, 0.4f) }
     }
 
-    Page("Studio", l?.title, onBack = { nav.popBackStack() }) { pad ->
-        if (l == null) return@Page
-        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    run {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ChipRow(listOf("poster" to "🖼 Poster", "video" to "🎬 Video ad"), mode) { mode = it }
             // template
             Row(Modifier.horizontalScrollSafe(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -155,7 +152,7 @@ fun StudioScreen(nav: NavHostController, listingId: Long) {
                                 file
                             }
                         }
-                        app.repo.saveListing(l.copy(posterFile = files.first().absolutePath))
+                        app.repo.setPoster(l.id, files.first().absolutePath)
                         app.settings.update { it.copy(posterTemplate = template) }
                         busy = null
                         then(files)
@@ -193,7 +190,7 @@ fun StudioScreen(nav: NavHostController, listingId: Long) {
                             val r = withContext(Dispatchers.Default) { runCatching { app.video.make(vs, product, out) { p -> progress = p } } }
                             r.onSuccess { f ->
                                 withContext(Dispatchers.IO) { runCatching { app.video.toGallery(f) } }
-                                app.repo.saveListing(l.copy(videoFile = f.absolutePath))
+                                app.repo.setVideo(l.id, f.absolutePath)
                                 videoPath = f.absolutePath
                                 ctx.toast("Video tayyar — Movies/Marketplace360")
                             }.onFailure { ctx.toast("Video nahi bani: ${it.message?.take(80)}") }

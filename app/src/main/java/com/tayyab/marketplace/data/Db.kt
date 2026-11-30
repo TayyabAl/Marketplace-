@@ -90,6 +90,12 @@ interface ListingDao {
     @Query("SELECT * FROM listings WHERE id = :id") fun observe(id: Long): Flow<Listing?>
     @Query("SELECT * FROM listings WHERE id = :id") suspend fun get(id: Long): Listing?
     @Query("SELECT * FROM listings WHERE supplierItemId = :itemId") suspend fun bySupplierItem(itemId: Long): List<Listing>
+    @Query("UPDATE listings SET stage = :stage, updatedAt = :now WHERE id = :id") suspend fun setStage(id: Long, stage: Int, now: Long)
+    @Query("UPDATE listings SET title = :title, features = :features, description = :description, cost = :cost, price = :price, oldPrice = :oldPrice, updatedAt = :now WHERE id = :id")
+    suspend fun setDetails(id: Long, title: String, features: String, description: String, cost: Long?, price: Long?, oldPrice: Long?, now: Long)
+    @Query("UPDATE listings SET images = :images, updatedAt = :now WHERE id = :id") suspend fun setImages(id: Long, images: String, now: Long)
+    @Query("UPDATE listings SET posterFile = :f, updatedAt = :now WHERE id = :id") suspend fun setPoster(id: Long, f: String, now: Long)
+    @Query("UPDATE listings SET videoFile = :f, updatedAt = :now WHERE id = :id") suspend fun setVideo(id: Long, f: String, now: Long)
     @Insert suspend fun insert(l: Listing): Long
     @Update suspend fun update(l: Listing)
     @Delete suspend fun delete(l: Listing)
@@ -114,9 +120,16 @@ interface EventDao {
     @Query("DELETE FROM events WHERE at < :before") suspend fun prune(before: Long)
 }
 
+val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE listings ADD COLUMN stage INTEGER NOT NULL DEFAULT 2")
+        db.execSQL("UPDATE listings SET stage = 4 WHERE waPostedAt IS NOT NULL OR fbPostedAt IS NOT NULL")
+    }
+}
+
 @Database(
     entities = [Store::class, Item::class, ItemPrice::class, Signal::class, Ad::class, Listing::class, Order::class, Event::class],
-    version = 1,
+    version = 2,
     exportSchema = true
 )
 abstract class AppDb : RoomDatabase() {
@@ -131,6 +144,6 @@ abstract class AppDb : RoomDatabase() {
 
     companion object {
         fun build(context: Context): AppDb =
-            Room.databaseBuilder(context.applicationContext, AppDb::class.java, "m360.db").build()
+            Room.databaseBuilder(context.applicationContext, AppDb::class.java, "m360.db").addMigrations(MIGRATION_1_2).build()
     }
 }

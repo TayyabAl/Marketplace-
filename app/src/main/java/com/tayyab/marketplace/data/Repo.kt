@@ -330,10 +330,24 @@ class Repo(val db: AppDb, val settings: SettingsStore, private val notify: (List
     suspend fun saveListing(l: Listing) = db.listings().update(l.copy(updatedAt = System.currentTimeMillis()))
     suspend fun deleteListing(l: Listing) = db.listings().delete(l)
 
+    suspend fun setStage(id: Long, stage: Int) = db.listings().setStage(id, stage.coerceIn(2, 4), System.currentTimeMillis())
+    suspend fun saveDetails(l: Listing) = db.listings().setDetails(l.id, l.title, l.features, l.description, l.cost, l.price, l.oldPrice, System.currentTimeMillis())
+    suspend fun setImages(id: Long, images: List<String>) = db.listings().setImages(id, images.joinToString("\n"), System.currentTimeMillis())
+    suspend fun setPoster(id: Long, f: String) = db.listings().setPoster(id, f, System.currentTimeMillis())
+    suspend fun setVideo(id: Long, f: String) = db.listings().setVideo(id, f, System.currentTimeMillis())
+
     suspend fun markPosted(id: Long, whatsapp: Boolean) {
         val l = db.listings().get(id) ?: return
         val now = System.currentTimeMillis()
-        saveListing(if (whatsapp) l.copy(waPostedAt = now, status = ListingStatus.LIVE) else l.copy(fbPostedAt = now, status = ListingStatus.LIVE))
+        saveListing(if (whatsapp) l.copy(waPostedAt = now, status = ListingStatus.LIVE, stage = 4) else l.copy(fbPostedAt = now, status = ListingStatus.LIVE, stage = 4))
+    }
+
+    /** Same product at every store (supplier + competitors), cheapest first. */
+    suspend fun marketFor(l: Listing): List<ItemRow> {
+        val codes = ModelCodes.strong(ModelCodes.extract(l.title + " " + l.model))
+        val rows = codes.take(3).flatMap { db.items().byModel(it) }.toMutableList()
+        l.supplierItemId?.let { id -> db.items().row(id)?.let { rows += it } }
+        return rows.distinctBy { it.id }.filter { it.price != null }.sortedWith(compareBy<ItemRow> { if (it.available) 0 else 1 }.thenBy { it.price })
     }
 
     suspend fun refreshListingMarket(id: Long): Listing? {

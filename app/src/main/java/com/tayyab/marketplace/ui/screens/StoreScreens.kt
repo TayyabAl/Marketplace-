@@ -92,13 +92,16 @@ fun StoreScreen(nav: NavHostController) {
     var filter by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var newDialog by remember { mutableStateOf(false) }
-    val shown = listings.filter { filter.isBlank() || it.status == filter }
-    val avgReady = if (listings.isEmpty()) 0 else listings.map { Readiness.score(Readiness.check(it, s)) }.average().toInt()
+    val market = listings.filter { it.stage >= 4 }
+    val shown = market.filter { filter.isBlank() || it.status == filter }
+    val avgReady = if (market.isEmpty()) 0 else market.map { Readiness.score(Readiness.check(it, s)) }.average().toInt()
 
     LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize().background(Navy).statusBarsPadding(),
         contentPadding = PaddingValues(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item(span = { GridItemSpan(2) }) {
             Hero {
+                Text("STEP 4 • MARKET — MERA STORE", color = Gold2, style = MaterialTheme.typography.labelSmall)
+                Gap(8.dp)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(52.dp).clip(RoundedCornerShape(16.dp)).background(GoldBrush), contentAlignment = Alignment.Center) {
                         Text(s.businessName.take(1).uppercase(), color = Color(0xFF1A1200), style = MaterialTheme.typography.headlineSmall)
@@ -111,16 +114,16 @@ fun StoreScreen(nav: NavHostController) {
                 }
                 Gap(12.dp)
                 Row {
-                    Stat("${listings.size}", "products", Modifier.weight(1f))
-                    Stat("${listings.count { it.status == ListingStatus.LIVE }}", "live", Modifier.weight(1f), Green)
+                    Stat("${market.size}", "ready", Modifier.weight(1f))
+                    Stat("${market.count { it.status == ListingStatus.LIVE }}", "live", Modifier.weight(1f), Green)
                     Stat("$avgReady", "avg readiness", Modifier.weight(1f), scoreColor(avgReady))
                 }
                 Gap(12.dp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GoldButton(if (busy) "Ban raha…" else "Store WhatsApp par", Modifier.weight(1f), Icons.Outlined.Share, enabled = !busy && listings.isNotEmpty()) {
+                    GoldButton(if (busy) "Ban raha…" else "Store WhatsApp par", Modifier.weight(1f), Icons.Outlined.Share, enabled = !busy && market.isNotEmpty()) {
                         busy = true
                         scope.launch {
-                            val live = listings.filter { it.status != ListingStatus.SOLD_OUT }.take(6)
+                            val live = market.filter { it.status != ListingStatus.SOLD_OUT }.take(6)
                             val f = withContext(Dispatchers.Default) { storeCard(app, live, s) }
                             val text = buildString {
                                 appendLine("🛍 ${s.businessName} — aaj ki deals"); appendLine()
@@ -139,8 +142,8 @@ fun StoreScreen(nav: NavHostController) {
             ChipRow(listOf("" to "Sab", ListingStatus.LIVE to "Live", ListingStatus.DRAFT to "Draft", ListingStatus.PAUSED to "Paused", ListingStatus.SOLD_OUT to "Sold out"), filter) { filter = it }
         }
         if (shown.isEmpty()) item(span = { GridItemSpan(2) }) {
-            Empty("Store khali hai", "Hunt se product chunein → Price Lab → \"Mini Store mein lagao\". Photos, title, description sab khud ban jayega.", Icons.Outlined.Storefront) {
-                GoldButton("Product hunt karo", icon = Icons.Outlined.TravelExplore) { nav.tab(Routes.HUNT) }
+            Empty("Abhi koi product ready nahi", "Step 1 mein product chunein → Step 2 details → Step 3 images. Phir product yahan aa kar post hoga.", Icons.Outlined.Storefront) {
+                GoldButton("Step 1: Product hunt", icon = Icons.Outlined.TravelExplore) { nav.tab(Routes.HUNT) }
             }
         }
         items(shown, key = { it.id }) { l -> ListingTile(l, s) { nav.navigate(Routes.listing(l.id)) } }
@@ -159,7 +162,7 @@ fun StoreScreen(nav: NavHostController) {
 }
 
 @Composable
-private fun ListingTile(l: Listing, s: AppSettings, onClick: () -> Unit) {
+fun ListingTile(l: Listing, s: AppSettings, onClick: () -> Unit) {
     val ready = Readiness.score(Readiness.check(l, s))
     Column(Modifier.clip(RoundedCornerShape(22.dp)).background(Card).clickable(onClick = onClick)) {
         Box {
@@ -224,172 +227,122 @@ private fun storeCard(app: MarketApp, list: List<Listing>, s: AppSettings): File
 // LISTING — sell it
 // =====================================================================
 
-@OptIn(ExperimentalFoundationApi::class)
+/** Step 4 — readiness check + WhatsApp + Facebook Marketplace posting. */
 @Composable
-fun ListingScreen(nav: NavHostController, id: Long) {
+fun SellContent(l: Listing, nav: NavHostController) {
     val app = LocalApp.current
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val s by app.settings.state.collectAsState()
-    val l0 by remember { app.repo.listing(id) }.collectAsState(initial = null)
-    var edit by remember { mutableStateOf(false) }
-    var mpStep by remember { mutableIntStateOf(0) }
+    var mpStep by remember(l.id) { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(id) { app.repo.refreshListingMarket(id) }
-    val l = l0
-    Page(l?.code ?: "Product", l?.supplierName?.let { "Supplier: $it" }, onBack = { nav.popBackStack() },
-        actions = { IconButton(onClick = { edit = !edit }) { Icon(if (edit) Icons.Outlined.Close else Icons.Outlined.Edit, null, tint = Gold) } }) { pad ->
-        if (l == null) { Box(Modifier.fillMaxSize().padding(pad)) { CircularProgressIndicator(Modifier.align(Alignment.Center), color = Gold) }; return@Page }
-        val checks = Readiness.check(l, s)
-        val ready = Readiness.score(checks)
-        val profit = profitOf(l, s)
-        Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            // gallery
-            val imgs = l.imageList
-            if (imgs.isNotEmpty()) {
-                val pager = rememberPagerState { imgs.size }
-                Box(Modifier.fillMaxWidth().height(280.dp).clip(RoundedCornerShape(24.dp)).background(Color.White)) {
-                    HorizontalPager(pager) { i -> AsyncImage(imgs[i], null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(12.dp)) }
-                    Box(Modifier.align(Alignment.BottomCenter).padding(8.dp).clip(RoundedCornerShape(10.dp)).background(Navy.copy(alpha = 0.7f)).padding(horizontal = 8.dp, vertical = 2.dp)) {
-                        Text("${pager.currentPage + 1}/${imgs.size}", color = Ink, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-            }
-            Text(l.title, color = Ink, style = MaterialTheme.typography.titleLarge)
+    val checks = Readiness.check(l, s)
+    val ready = Readiness.score(checks)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // ---- readiness ----
+        Glass(highlight = ready >= 80) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(money(l.price), color = Gold2, style = MaterialTheme.typography.headlineSmall)
-                l.oldPrice?.let { if (l.price != null && it > l.price) { WGap(8.dp); Text("market ${money(it)}", color = Muted, textDecoration = TextDecoration.LineThrough, style = MaterialTheme.typography.bodySmall) } }
-                Spacer(Modifier.weight(1f))
-                Tag(ListingStatus.label(l.status), if (l.status == ListingStatus.LIVE) Green else Gold)
+                ScoreRing(ready, 70.dp, "/100")
+                WGap(12.dp)
+                Column(Modifier.weight(1f)) {
+                    Text("Sale readiness", color = Ink, style = MaterialTheme.typography.titleMedium)
+                    Text(when { ready >= 85 -> "Bohat mazboot listing — post kar dein"; ready >= 65 -> "Achi hai — neeche wali cheezein theek karein"; else -> "Abhi kamzor — pichle steps mein ye theek karein" },
+                        color = Muted, style = MaterialTheme.typography.labelSmall)
+                }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                profit?.let { Tag("Profit ${money(it)}", if (it >= s.minProfit) Green else Amber) }
-                l.marketLow?.let { Tag("Sab se sasta: ${money(it)} (${l.marketStore})", if (l.price != null && l.price <= it) Green else Red) }
-            }
-
-            if (edit) ListingEditor(l) { edit = false }
-
-            // ---- readiness ----
-            Glass(highlight = ready >= 80) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    ScoreRing(ready, 70.dp, "/100")
-                    WGap(12.dp)
+            Gap(8.dp)
+            checks.forEach { c ->
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
+                    Icon(if (c.ok) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked, null, tint = if (c.ok) Green else Muted, modifier = Modifier.size(18.dp))
+                    WGap(8.dp)
                     Column(Modifier.weight(1f)) {
-                        Text("Sale readiness", color = Ink, style = MaterialTheme.typography.titleMedium)
-                        Text(when { ready >= 85 -> "Bohat mazboot listing — pehli post par sale ka behtareen mauqa"; ready >= 65 -> "Achi hai — neeche wali cheezein theek karein"; else -> "Abhi kamzor — ye theek karein" },
-                            color = Muted, style = MaterialTheme.typography.labelSmall)
+                        Text(c.label, color = if (c.ok) Ink else Muted, style = MaterialTheme.typography.bodySmall)
+                        if (!c.ok) Text(c.hint, color = Amber, style = MaterialTheme.typography.labelSmall)
                     }
-                }
-                Gap(8.dp)
-                checks.forEach { c ->
-                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 2.dp)) {
-                        Icon(if (c.ok) Icons.Outlined.CheckCircle else Icons.Outlined.RadioButtonUnchecked, null, tint = if (c.ok) Green else Muted, modifier = Modifier.size(18.dp))
-                        WGap(8.dp)
-                        Column(Modifier.weight(1f)) {
-                            Text(c.label, color = if (c.ok) Ink else Muted, style = MaterialTheme.typography.bodySmall)
-                            if (!c.ok) Text(c.hint, color = Amber, style = MaterialTheme.typography.labelSmall)
-                        }
-                        Text("+${c.points}", color = if (c.ok) Green else Muted, style = MaterialTheme.typography.labelSmall)
-                    }
-                }
-                Gap(6.dp)
-                Text("Ye score koi guarantee nahi — ye un cheezon ka checklist hai jo Marketplace par jaldi bikne wali listings mein hoti hain.", color = Muted, style = MaterialTheme.typography.labelSmall)
-            }
-
-            // ---- create ----
-            Section("Studio")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GoldButton("Poster + Video", Modifier.weight(1f), Icons.Outlined.Movie) { nav.navigate(Routes.studio(l.id)) }
-                GhostButton("Text dobara likho", Modifier.weight(1f), Icons.Outlined.AutoAwesome) {
-                    scope.launch { app.repo.saveListing(l.copy(title = CopyWriter.title(l.title, l.brand), description = CopyWriter.description(l, s))); ctx.toast("Title + description update") }
+                    Text("+${c.points}", color = if (c.ok) Green else Muted, style = MaterialTheme.typography.labelSmall)
                 }
             }
+            Gap(6.dp)
+            Text("Ye score guarantee nahi — un cheezon ka checklist hai jo jaldi bikne wali listings mein hoti hain.", color = Muted, style = MaterialTheme.typography.labelSmall)
+        }
 
-            // ---- post: WhatsApp ----
-            Section("WhatsApp")
-            Glass {
-                Text("Status par video (ya poster) aur customers / groups ko photos + text.", color = Muted, style = MaterialTheme.typography.labelSmall)
-                Gap(8.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GoldButton("Status", Modifier.weight(1f), Icons.Outlined.Bolt) {
-                        val f = listOf(l.videoFile, l.posterFile).firstOrNull { it.isNotBlank() && File(it).exists() }
-                        if (f == null) { ctx.toast("Pehle Studio mein poster / video banayein"); nav.navigate(Routes.studio(l.id)); return@GoldButton }
-                        Share.files(app, ctx, listOf(File(f)), if (f.endsWith(".mp4")) "video/mp4" else "image/jpeg", Share.wa(ctx), CopyWriter.caption(l, s))
-                        scope.launch { app.repo.markPosted(l.id, true) }
+        // ---- Marketplace assistant ----
+        Section("Facebook Marketplace")
+        Glass(highlight = mpStep in 1..5) {
+            Text("Har qadam ek tap — app photos gallery mein rakhta hai aur har cheez copy karta hai, aap Marketplace form mein paste karein.", color = Muted, style = MaterialTheme.typography.labelSmall)
+            Gap(8.dp)
+            val steps = listOf("Photos gallery mein (1080×1080)", "Title copy", "Price copy", "Description copy", "Marketplace kholo")
+            steps.forEachIndexed { i, st ->
+                val done = mpStep > i
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (done) Green.copy(alpha = 0.10f) else Color.Transparent).clickable {
+                    when (i) {
+                        0 -> { busy = "Photos tayyar…"; scope.launch { val n = marketplacePhotos(app, l); busy = null; ctx.toast("$n photos → Pictures/Marketplace360/${l.code}"); mpStep = maxOf(mpStep, 1) } }
+                        1 -> { ctx.copy("Title", l.title); mpStep = maxOf(mpStep, 2) }
+                        2 -> { ctx.copy("Price", ((l.price ?: 0) / 100).toString()); mpStep = maxOf(mpStep, 3) }
+                        3 -> { ctx.copy("Description", l.description.ifBlank { CopyWriter.description(l, s) }); mpStep = maxOf(mpStep, 4) }
+                        else -> { ctx.openUrl("https://www.facebook.com/marketplace/create/item"); mpStep = 5 }
                     }
-                    GhostButton("Photos + text", Modifier.weight(1f), Icons.Outlined.Send) {
-                        busy = "Photos…"
-                        scope.launch {
-                            val files = withContext(Dispatchers.IO) { l.imageList.take(5).mapNotNull { app.images.localFile(it) }.mapIndexed { i, f -> f.copyTo(File(app.images.outDir, "${l.code}_$i.jpg"), true) } }
-                            busy = null
-                            Share.files(app, ctx, files, "image/*", Share.wa(ctx), l.description.ifBlank { CopyWriter.caption(l, s) })
-                            app.repo.markPosted(l.id, true)
-                        }
+                }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(26.dp).clip(CircleShape).background(if (done) Green else Gold.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                        if (done) Icon(Icons.Outlined.Check, null, tint = Navy, modifier = Modifier.size(16.dp)) else Text("${i + 1}", color = Gold, style = MaterialTheme.typography.labelMedium)
                     }
+                    WGap(10.dp)
+                    Text(st, color = Ink, style = MaterialTheme.typography.bodyMedium)
                 }
             }
-
-            // ---- post: Marketplace assistant ----
-            Section("Facebook Marketplace")
-            Glass(highlight = mpStep in 1..5) {
-                Text("5 qadam — har qadam ek tap. App photos gallery mein rakhta hai aur har cheez copy karta hai, aap Marketplace form mein paste karein.", color = Muted, style = MaterialTheme.typography.labelSmall)
-                Gap(8.dp)
-                val steps = listOf("1. Photos gallery mein (1080×1080)", "2. Title copy", "3. Price copy", "4. Description copy", "5. Marketplace kholo")
-                steps.forEachIndexed { i, st ->
-                    val done = mpStep > i
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (done) Green.copy(alpha = 0.10f) else Color.Transparent).clickable {
-                        when (i) {
-                            0 -> { busy = "Photos tayyar…"; scope.launch { val n = marketplacePhotos(app, l); busy = null; ctx.toast("$n photos → Pictures/Marketplace360/${l.code}"); mpStep = maxOf(mpStep, 1) } }
-                            1 -> { ctx.copy("Title", l.title); mpStep = maxOf(mpStep, 2) }
-                            2 -> { ctx.copy("Price", ((l.price ?: 0) / 100).toString()); mpStep = maxOf(mpStep, 3) }
-                            3 -> { ctx.copy("Description", l.description.ifBlank { CopyWriter.description(l, s) }); mpStep = maxOf(mpStep, 4) }
-                            else -> { ctx.openUrl("https://www.facebook.com/marketplace/create/item"); mpStep = 5 }
-                        }
-                    }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(if (done) Icons.Outlined.CheckCircle else Icons.Outlined.ChevronRight, null, tint = if (done) Green else Gold)
-                        WGap(8.dp)
-                        Text(st, color = Ink, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-                Gap(6.dp)
-                GoldButton("Post ho gaya ✓", Modifier.fillMaxWidth()) { scope.launch { app.repo.markPosted(l.id, false); ctx.toast("Marketplace post record ho gaya") } }
-                Text("Tip: har 7 din baad \"Renew\" / dobara post karein — listing upar aati hai.", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 6.dp))
-            }
-
             busy?.let { LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold, trackColor = Line) }
+            Gap(6.dp)
+            GoldButton("Marketplace par post ho gaya ✓", Modifier.fillMaxWidth()) { scope.launch { app.repo.markPosted(l.id, false); ctx.toast("Record ho gaya — Live") } }
+            Text("Tip: har 7 din baad dobara post / renew karein — listing upar aati hai.", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 6.dp))
+        }
 
-            // ---- chat replies ----
-            Section("Customer replies (copy)")
-            Glass(padding = 10.dp) {
-                CopyWriter.quickReplies(l, s).forEach { (k, v) ->
-                    Row(Modifier.fillMaxWidth().clickable { ctx.copy(k, v) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Outlined.ContentCopy, null, tint = Gold, modifier = Modifier.size(16.dp)); WGap(8.dp)
-                        Column { Text(k, color = Ink, style = MaterialTheme.typography.labelLarge); Text(v, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                    }
+        // ---- WhatsApp ----
+        Section("WhatsApp")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GoldButton("Status", Modifier.weight(1f), Icons.Outlined.Bolt) {
+                val f = listOf(l.videoFile, l.posterFile).firstOrNull { it.isNotBlank() && File(it).exists() }
+                if (f == null) { ctx.toast("Pehle Step 3 mein poster / video banayein"); return@GoldButton }
+                Share.files(app, ctx, listOf(File(f)), if (f.endsWith(".mp4")) "video/mp4" else "image/jpeg", Share.wa(ctx), CopyWriter.caption(l, s))
+                scope.launch { app.repo.markPosted(l.id, true) }
+            }
+            GhostButton("Photos + text", Modifier.weight(1f), Icons.Outlined.Send) {
+                scope.launch {
+                    val files = withContext(Dispatchers.IO) { l.imageList.take(5).mapNotNull { app.images.localFile(it) }.mapIndexed { i, f -> f.copyTo(File(app.images.outDir, "${l.code}_$i.jpg"), true) } }
+                    Share.files(app, ctx, files, "image/*", Share.wa(ctx), l.description.ifBlank { CopyWriter.caption(l, s) })
+                    app.repo.markPosted(l.id, true)
                 }
             }
+        }
 
-            // ---- order / supplier ----
-            Section("Order aaya?")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GoldButton("Order likho", Modifier.weight(1f), Icons.Outlined.ReceiptLong) { nav.navigate(Routes.order(0, l.id)) }
-                GhostButton("Supplier page", Modifier.weight(1f), Icons.Outlined.OpenInNew, enabled = l.supplierUrl.isNotBlank()) { ctx.openUrl(l.supplierUrl) }
-            }
-            if (l.supplierItemId != null) GhostButton("Price Lab / comparison", Modifier.fillMaxWidth(), Icons.Outlined.Calculate) { nav.navigate(Routes.opportunity(l.supplierItemId)) }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ListingStatus.all.forEach { st ->
-                    val sel = l.status == st
-                    Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (sel) Gold.copy(alpha = 0.2f) else Card).clickable { scope.launch { app.repo.saveListing(l.copy(status = st)) } }.padding(8.dp),
-                        contentAlignment = Alignment.Center) { Text(ListingStatus.label(st), color = if (sel) Gold2 else Muted, style = MaterialTheme.typography.labelSmall) }
+        // ---- chat replies ----
+        Section("Customer ko jawab (tap = copy)")
+        Glass(padding = 10.dp) {
+            CopyWriter.quickReplies(l, s).forEach { (k, v) ->
+                Row(Modifier.fillMaxWidth().clickable { ctx.copy(k, v) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.ContentCopy, null, tint = Gold, modifier = Modifier.size(16.dp)); WGap(8.dp)
+                    Column { Text(k, color = Ink, style = MaterialTheme.typography.labelLarge); Text(v, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                 }
             }
-            TextButton(onClick = { scope.launch { app.repo.deleteListing(l); nav.popBackStack() } }) { Text("Delete product", color = Red) }
+        }
+
+        // ---- order ----
+        Section("Order aaya?")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GoldButton("Order likho", Modifier.weight(1f), Icons.Outlined.ReceiptLong) { nav.navigate(Routes.order(0, l.id)) }
+            GhostButton("Supplier page", Modifier.weight(1f), Icons.Outlined.OpenInNew, enabled = l.supplierUrl.isNotBlank()) { ctx.openUrl(l.supplierUrl) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ListingStatus.all.forEach { st ->
+                val sel = l.status == st
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (sel) Gold.copy(alpha = 0.2f) else Card).clickable { scope.launch { app.repo.saveListing(l.copy(status = st)) } }.padding(8.dp),
+                    contentAlignment = Alignment.Center) { Text(ListingStatus.label(st), color = if (sel) Gold2 else Muted, style = MaterialTheme.typography.labelSmall) }
+            }
         }
     }
 }
 
 /** Square 1080 copies of every photo + the poster into Pictures/Marketplace360/<code>. */
-private suspend fun marketplacePhotos(app: MarketApp, l: Listing): Int = withContext(Dispatchers.IO) {
+internal suspend fun marketplacePhotos(app: MarketApp, l: Listing): Int = withContext(Dispatchers.IO) {
     var n = 0
     if (l.posterFile.isNotBlank() && File(l.posterFile).exists()) { if (app.images.toGallery(File(l.posterFile), "Marketplace360/${l.code}") != null) n++ }
     l.imageList.take(9).forEachIndexed { i, ref ->
@@ -401,55 +354,4 @@ private suspend fun marketplacePhotos(app: MarketApp, l: Listing): Int = withCon
         }
     }
     n
-}
-
-@Composable
-private fun ListingEditor(l: Listing, done: () -> Unit) {
-    val app = LocalApp.current
-    val scope = rememberCoroutineScope()
-    var title by remember(l.id) { mutableStateOf(l.title) }
-    var price by remember(l.id) { mutableStateOf(Money.toEditText(l.price)) }
-    var old by remember(l.id) { mutableStateOf(Money.toEditText(l.oldPrice)) }
-    var cost by remember(l.id) { mutableStateOf(Money.toEditText(l.cost)) }
-    var features by remember(l.id) { mutableStateOf(l.features) }
-    var desc by remember(l.id) { mutableStateOf(l.description) }
-    var images by remember(l.id) { mutableStateOf(l.imageList) }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(8)) { uris: List<Uri> ->
-        scope.launch { val refs = withContext(Dispatchers.IO) { uris.mapNotNull { app.images.importPicked(it) } }; images = images + refs }
-    }
-    Glass(highlight = true) {
-        Text("Edit", color = Gold2, style = MaterialTheme.typography.titleSmall)
-        Gap(6.dp)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Field(title, { title = it }, "Title (${title.length}/80)")
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                MoneyField(price, { price = it }, "Price", Modifier.weight(1f))
-                MoneyField(cost, { cost = it }, "Cost", Modifier.weight(1f))
-            }
-            MoneyField(old, { old = it }, "Market price (kati hui, optional)")
-            Field(features, { features = it }, "Features (har line ek)", singleLine = false, minLines = 3)
-            Field(desc, { desc = it }, "Description", singleLine = false, minLines = 5)
-            Text("Photos (${images.size})", color = Muted, style = MaterialTheme.typography.labelMedium)
-            Row(Modifier.horizontalScrollSafe(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                images.forEach { ref ->
-                    Box {
-                        Thumb(ref, 64.dp)
-                        Box(Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape).background(Red).clickable { images = images - ref }, contentAlignment = Alignment.Center) {
-                            Icon(Icons.Outlined.Close, null, tint = Color.White, modifier = Modifier.size(14.dp))
-                        }
-                    }
-                }
-                Box(Modifier.size(64.dp).clip(RoundedCornerShape(14.dp)).background(Card2).clickable {
-                    picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.AddPhotoAlternate, null, tint = Gold) }
-            }
-            GoldButton("Save", Modifier.fillMaxWidth()) {
-                scope.launch {
-                    app.repo.saveListing(l.copy(title = title.trim(), price = parseMoney(price), oldPrice = parseMoney(old), cost = parseMoney(cost),
-                        features = features.trim(), description = desc.trim(), images = images.joinToString("\n")))
-                    done()
-                }
-            }
-        }
-    }
 }

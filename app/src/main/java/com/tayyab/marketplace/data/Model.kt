@@ -181,6 +181,8 @@ data class Listing(
     val posterFile: String = "",
     val videoFile: String = "",
     val inquiries: Int = 0,
+    /** Process step this product is on: 2 = Details & price, 3 = Images, 4 = Market. */
+    val stage: Int = 2,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {

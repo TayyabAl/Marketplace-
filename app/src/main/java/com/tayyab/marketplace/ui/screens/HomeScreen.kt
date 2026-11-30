@@ -41,9 +41,11 @@ fun HomeScreen(nav: NavHostController) {
     var top by remember { mutableStateOf<List<Opportunity>?>(null) }
     var busy by remember { mutableStateOf<String?>(null) }
     val goal = remember(orders, listings, s) { app.repo.goal(orders, listings, s) }
-    LaunchedEffect(itemCount) { top = app.repo.opportunities(limit = 8) }
+    LaunchedEffect(itemCount) { top = app.repo.opportunities(limit = 60) }
+    val openOrders = orders.count { it.status in com.tayyab.marketplace.data.OrderStatus.open }
+    val resume = listings.filter { it.stage < 4 }.maxByOrNull { it.updatedAt }
 
-    fun refreshAll() {
+    fun scan() {
         if (busy != null) return
         scope.launch {
             busy = "Suppliers sync…"
@@ -51,111 +53,104 @@ fun HomeScreen(nav: NavHostController) {
             busy = "Google Trends + search…"
             runCatching { app.repo.refreshTrends() }
             busy = "Products rank ho rahe hain…"
-            top = app.repo.opportunities(limit = 8)
+            top = app.repo.opportunities(limit = 60)
             busy = null
         }
     }
 
-    LazyColumn(
-        Modifier.fillMaxSize().background(Navy).statusBarsPadding(),
-        contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    LazyColumn(Modifier.fillMaxSize().background(Navy).statusBarsPadding(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Assalam o Alaikum 👋", color = Muted, style = MaterialTheme.typography.labelMedium)
-                    Text(s.businessName, color = Ink, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Box(Modifier.size(44.dp).clip(CircleShape).background(GoldBrush), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(GoldBrush), contentAlignment = Alignment.Center) {
                     Text(s.businessName.take(1).uppercase(), color = Color(0xFF1A1200), fontWeight = FontWeight.Bold)
                 }
+                WGap(10.dp)
+                Column(Modifier.weight(1f)) {
+                    Text("Assalam o Alaikum 👋", color = Muted, style = MaterialTheme.typography.labelMedium)
+                    Text(s.businessName, color = Ink, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                BadgedBox(badge = { if (openOrders > 0) Badge(containerColor = Gold, contentColor = Navy) { Text("$openOrders") } }) {
+                    IconButton(onClick = { nav.navigate(Routes.ORDERS) }) { Icon(Icons.Outlined.ReceiptLong, "Orders", tint = Ink) }
+                }
+                IconButton(onClick = { nav.navigate(Routes.PROFILE) }) { Icon(Icons.Outlined.Settings, "Settings", tint = Ink) }
             }
         }
         // ---- goal ----
         item {
             Hero {
-                Text("MAHANA TARGET", color = Gold2, style = MaterialTheme.typography.labelSmall)
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text("\$${s.targetUsd}", color = Ink, style = MaterialTheme.typography.displaySmall)
-                    WGap(8.dp)
-                    Text("= ${money(goal.target)} profit", color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("MAHANA TARGET", color = Gold2, style = MaterialTheme.typography.labelSmall)
+                        Text("\$${s.targetUsd}  •  ${money(goal.target)}", color = Ink, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+                    }
+                    ScoreRing((goal.progress * 100).toInt(), 56.dp, "%")
                 }
-                Gap(8.dp)
-                Bar(goal.progress)
-                Gap(6.dp)
+                Gap(8.dp); Bar(goal.progress); Gap(8.dp)
                 Row {
-                    Text("Kamaya: ${money(goal.earned)}", color = Green, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
-                    Text("${(goal.progress * 100).toInt()}%", color = Gold2, style = MaterialTheme.typography.labelMedium)
-                }
-                Gap(12.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Stat(money(goal.earned), "kamaya", Modifier.weight(1.2f), Green)
                     Stat(if (goal.salesNeeded >= 9999) "—" else "${goal.salesNeeded}", "sales baqi", Modifier.weight(1f), Gold2)
                     Stat("%.1f".format(goal.perDay), "sales / din", Modifier.weight(1f))
-                    Stat(money(goal.avgProfit), "profit / sale", Modifier.weight(1.3f))
                 }
-                Gap(6.dp)
-                Text("${goal.daysLeft} din baqi • pipeline mein ${money(goal.pipeline)} profit • zero investment: pehle order, phir supplier se khareed",
-                    color = Muted, style = MaterialTheme.typography.labelSmall)
             }
         }
-        // ---- quick actions ----
+        // ---- the process ----
+        item { Section("Mera process") }
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                QuickTile(Icons.Outlined.TravelExplore, "Hunt", Modifier.weight(1f)) { nav.tab(Routes.HUNT) }
-                QuickTile(Icons.Outlined.Campaign, "FB Ads", Modifier.weight(1f)) { nav.navigate(Routes.ADS) }
-                QuickTile(Icons.Outlined.Storefront, "Store", Modifier.weight(1f)) { nav.tab(Routes.STORE) }
-                QuickTile(Icons.Outlined.Warehouse, "Suppliers", Modifier.weight(1f)) { nav.navigate(Routes.SUPPLIERS) }
+            val st = listings.groupBy { it.stage }
+            val market = st[4].orEmpty()
+            ProcessBoard(listOf(
+                (top?.size ?: 0) to (if (top.isNullOrEmpty()) "Market scan karein — products aa jayenge" else "products chunne ke liye tayyar"),
+                (st[2]?.size ?: 0) to "price + description pakki karni hai",
+                (st[3]?.size ?: 0) to "poster / video banana hai",
+                market.size to "${market.count { it.status == com.tayyab.marketplace.data.ListingStatus.LIVE }} live • post karne ke liye ready"
+            )) { n -> nav.tab(when (n) { 1 -> Routes.HUNT; 2 -> Routes.DETAILS; 3 -> Routes.IMAGES; else -> Routes.STORE }) }
+        }
+        resume?.let { r ->
+            item {
+                Glass(highlight = true, onClick = { nav.navigate(Routes.journey(r.id, r.stage)) }) {
+                    Text("JAHAN CHHORA THA", color = Gold2, style = MaterialTheme.typography.labelSmall)
+                    Gap(6.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Thumb(r.mainImage, 54.dp); WGap(10.dp)
+                        Column(Modifier.weight(1f)) {
+                            Text(r.title, color = Ink, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text("Step ${r.stage}: ${STEPS[r.stage - 1].title}", color = Gold, style = MaterialTheme.typography.labelMedium)
+                        }
+                        Icon(Icons.Outlined.PlayCircle, null, tint = Gold, modifier = Modifier.size(34.dp))
+                    }
+                }
             }
         }
         item {
-            if (busy != null) {
-                Glass { Text(busy.orEmpty(), color = Gold2, style = MaterialTheme.typography.labelMedium); Gap(6.dp); LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold, trackColor = Line) }
-            } else GoldButton("Market scan karo (suppliers + trends)", Modifier.fillMaxWidth(), Icons.Outlined.Radar) { refreshAll() }
+            if (busy != null) Glass { Text(busy.orEmpty(), color = Gold2, style = MaterialTheme.typography.labelMedium); Gap(6.dp); LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold, trackColor = Line) }
+            else GoldButton("Market scan karo (suppliers + trends)", Modifier.fillMaxWidth(), Icons.Outlined.Radar) { scan() }
         }
-        // ---- today's best ----
-        item { Section("Aaj ke best products", "Sab dekho") { nav.tab(Routes.HUNT) } }
+        // ---- best picks ----
+        item { Section("Aaj ke best products", "Step 1 →") { nav.tab(Routes.HUNT) } }
         item {
             val list = top
             when {
                 list == null -> LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold, trackColor = Line)
-                list.isEmpty() -> Glass { Empty("Abhi data nahi", "\"Market scan karo\" dabayein — suppliers ka catalogue aur Google trends aa jayenge, phir app zero-investment products rank karega.", Icons.Outlined.Radar) }
+                list.isEmpty() -> Text("Abhi data nahi — upar \"Market scan karo\" dabayein.", color = Muted, style = MaterialTheme.typography.bodySmall)
                 else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(list, key = { it.item.id }) { o -> OppMiniCard(o) { nav.navigate(Routes.opportunity(o.item.id)) } }
-                }
-            }
-        }
-        // ---- store snapshot ----
-        item {
-            val live = listings.count { it.status == "LIVE" }
-            Glass(onClick = { nav.tab(Routes.STORE) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Outlined.Storefront, null, tint = Gold); WGap(8.dp)
-                    Text("Mera Mini Store", color = Ink, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Icon(Icons.Outlined.ChevronRight, null, tint = Muted)
-                }
-                Gap(8.dp)
-                Row {
-                    Stat("${listings.size}", "products", Modifier.weight(1f))
-                    Stat("$live", "live", Modifier.weight(1f), Green)
-                    Stat("${orders.count { it.status in com.tayyab.marketplace.data.OrderStatus.open }}", "open orders", Modifier.weight(1f), Gold2)
+                    items(list.take(8), key = { it.item.id }) { o -> OppMiniCard(o) { nav.navigate(Routes.opportunity(o.item.id)) } }
                 }
             }
         }
         // ---- alerts ----
         if (events.isNotEmpty()) {
             item { Section("Alerts") }
-            items(events.take(8), key = { it.id }) { e ->
+            items(events.take(4), key = { it.id }) { e ->
                 Glass(padding = 12.dp, onClick = { e.listingId?.let { nav.navigate(Routes.listing(it)) } ?: e.itemId?.let { nav.navigate(Routes.opportunity(it)) } }) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Tag(EventKind.label(e.kind), when (e.kind) { EventKind.PRICE_DROP, EventKind.HOT -> Green; EventKind.UNDERCUT, EventKind.MARGIN_RISK, EventKind.OUT -> Red; else -> Gold })
                         WGap(8.dp)
                         Text(e.title, color = Ink, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    if (e.detail.isNotBlank()) Text(e.detail, color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
                 }
             }
         }
-        item { Text("Marketplace 360 • Prepared by Tayyab Shoukat", color = Muted.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
+        item { Text("Marketplace 360 • Prepared by Tayyab Shoukat", color = Muted.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall) }
     }
 }
 
