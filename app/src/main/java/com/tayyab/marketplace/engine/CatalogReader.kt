@@ -2,6 +2,7 @@ package com.tayyab.marketplace.engine
 
 import com.tayyab.marketplace.core.Money
 import com.tayyab.marketplace.core.UrlValidator
+import com.tayyab.marketplace.data.Platform
 import com.tayyab.marketplace.core.net.FetchResult
 import com.tayyab.marketplace.core.net.HttpClient
 import org.json.JSONArray
@@ -45,9 +46,9 @@ object CatalogReader {
     fun read(homeUrl: String, platform: String, maxPages: Int = 60, progress: (Int, Int) -> Unit = { _, _ -> }): CatalogResult {
         val base = baseOf(homeUrl)
         return when (platform) {
-            RivalPlatform.SHOPIFY -> readShopify(base, maxPages, progress)
-            RivalPlatform.WOO -> readWoo(base, maxPages, progress)
-            RivalPlatform.MANUAL -> CatalogResult.Error("Is store ki website automatic nahi parhi jati — Ad Spy aur browser se products add karein.")
+            Platform.SHOPIFY -> readShopify(base, maxPages, progress)
+            Platform.WOO -> readWoo(base, maxPages, progress)
+            Platform.MANUAL -> CatalogResult.Error("Is store ki website automatic nahi parhi jati — Ad Spy aur browser se products add karein.")
             else -> {
                 val s = readShopify(base, maxPages, progress)
                 if (s is CatalogResult.Ok && s.items.isNotEmpty()) return s
@@ -82,7 +83,7 @@ object CatalogReader {
             }
             if (page == maxPages) partial = true
         }
-        return CatalogResult.Ok(RivalPlatform.SHOPIFY, all.values.toList(), partial)
+        return CatalogResult.Ok(Platform.SHOPIFY, all.values.toList(), partial)
     }
 
     fun parseShopify(json: String, base: String): List<CatalogItem> {
@@ -148,7 +149,7 @@ object CatalogReader {
             }
             if (page == maxPages) partial = true
         }
-        return CatalogResult.Ok(RivalPlatform.WOO, all.values.toList(), partial)
+        return CatalogResult.Ok(Platform.WOO, all.values.toList(), partial)
     }
 
     /** WooCommerce Store API: prices are strings in minor units with "currency_minor_unit". */
