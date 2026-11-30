@@ -284,6 +284,23 @@ fun SettingsScreen(nav: NavHostController) {
                     }, label = { Text("${h}h") })
                 }
             }
+            SectionTitle("Competitor intel")
+            Text("Japan Electronics, Umar, Bismillah… ka catalogue kitni der baad check ho:", style = MaterialTheme.typography.bodySmall)
+            com.tayyab.marketplace.ui.Wrap(gap = 8.dp) {
+                listOf(2, 4, 6, 12, 24).forEach { h ->
+                    FilterChip(selected = s.rivalHours == h, onClick = {
+                        app.settings.update { it.copy(rivalHours = h) }
+                        com.tayyab.marketplace.work.IntelWorker.schedule(ctx, h, replace = true)
+                    }, label = { Text("${h}h") })
+                }
+            }
+            Text("Competitor se kitna kam price rakhein (poster mashwara):", style = MaterialTheme.typography.bodySmall)
+            com.tayyab.marketplace.ui.Wrap(gap = 8.dp) {
+                listOf(0L, 10_000L, 50_000L, 100_000L, 200_000L).forEach { v ->
+                    FilterChip(selected = s.undercutStep == v, onClick = { app.settings.update { it.copy(undercutStep = v) } },
+                        label = { Text(if (v == 0L) "Barabar" else "Rs ${v / 100}") })
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 MoneyField(threshold, { threshold = it }, "Alert on change ≥ %", Modifier.weight(1f))
                 Field(staleDays, { staleDays = it.filter { c -> c.isDigit() } }, "Listing purani (din)", Modifier.weight(1f), keyboard = androidx.compose.ui.text.input.KeyboardType.Number)

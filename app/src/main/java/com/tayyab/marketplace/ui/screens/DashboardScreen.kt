@@ -126,7 +126,7 @@ fun DashboardScreen(nav: NavHostController) {
         FbTopBar(
             actions = listOf(
                 Triple(Icons.Outlined.AddBox, "New", { nav.navigate(Routes.wizard()) }),
-                Triple(Icons.Outlined.Search, "Search", { nav.switchTab(Routes.DISCOVER) }),
+                Triple(Icons.Outlined.Search, "Search", { nav.navigate(Routes.DISCOVER) }),
                 Triple(Icons.Outlined.Notifications, "Alerts", { nav.navigate(Routes.ALERTS) })
             ),
             badgeOn = "Alerts", badge = unread

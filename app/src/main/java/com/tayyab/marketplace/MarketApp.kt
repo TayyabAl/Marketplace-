@@ -21,6 +21,11 @@ class MarketApp : Application() {
     lateinit var images: ImageTools private set
     lateinit var catalogue: CatalogueBuilder private set
     lateinit var scenes: com.tayyab.marketplace.media.SceneRenderer private set
+    lateinit var intel: com.tayyab.marketplace.intel.IntelRepository private set
+    lateinit var posters: com.tayyab.marketplace.media.PosterRenderer private set
+
+    /** Poster Studio hand-off (from notification, catalogue, product). */
+    @Volatile var posterSeed: com.tayyab.marketplace.ui.screens.PosterSeed? = null
 
     /** Hand-off between the browser / deal list and the "new product" review screen. */
     @Volatile var pendingDraft: ExtractedProduct? = null
@@ -43,9 +48,14 @@ class MarketApp : Application() {
         images = ImageTools(this)
         catalogue = CatalogueBuilder(images)
         scenes = com.tayyab.marketplace.media.SceneRenderer(this)
+        intel = com.tayyab.marketplace.intel.IntelRepository(db, repo)
+        posters = com.tayyab.marketplace.media.PosterRenderer(this)
+        com.tayyab.marketplace.work.IntelNotifier.ensureChannels(this)
+        com.tayyab.marketplace.work.IntelWorker.schedule(this, settings.current.rivalHours, replace = false)
         Notifier.ensureChannel(this)
         PriceWatchWorker.schedule(this, settings.current.watchHours, replace = false)
         scope.launch {
+            runCatching { intel.ensureDefaultRivals() }
             runCatching { repo.ensureDefaultSites() }
             runCatching { repo.ensureDefaultCategories() }
             runCatching { images.cleanupTemp() }

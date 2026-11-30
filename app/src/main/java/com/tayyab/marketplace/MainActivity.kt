@@ -29,6 +29,7 @@ class MainActivity : ComponentActivity() {
     private var sharedText by mutableStateOf<String?>(null)
     private var openProduct by mutableStateOf<Long?>(null)
     private var openSales by mutableStateOf(false)
+    private var deepLink by mutableStateOf<String?>(null)
 
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -46,8 +47,8 @@ class MainActivity : ComponentActivity() {
             CompositionLocalProvider(LocalApp provides app, com.tayyab.marketplace.ui.LocalLang provides settings.uiLanguage) {
                 MarketTheme(settings.theme) {
                     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                        AppRoot(sharedText = sharedText, openProduct = openProduct, openSales = openSales,
-                            onConsumed = { sharedText = null; openProduct = null; openSales = false })
+                        AppRoot(sharedText = sharedText, openProduct = openProduct, openSales = openSales, deepLink = deepLink,
+                            onConsumed = { sharedText = null; openProduct = null; openSales = false; deepLink = null })
                     }
                 }
             }
@@ -64,6 +65,16 @@ class MainActivity : ComponentActivity() {
         val pid = intent.getLongExtra(Notifier.EXTRA_PRODUCT, 0L)
         if (pid > 0) openProduct = pid
         if (intent.getBooleanExtra("openSales", false)) openSales = true
+        val w = com.tayyab.marketplace.work.IntelNotifier
+        val rp = intent.getLongExtra(w.EXTRA_RIVAL_PRODUCT, 0L)
+        val posterP = intent.getLongExtra(w.EXTRA_POSTER_PRODUCT, 0L)
+        val posterR = intent.getLongExtra(w.EXTRA_POSTER_RIVAL, 0L)
+        when {
+            posterP > 0 -> deepLink = com.tayyab.marketplace.ui.Routes.posterFor(productId = posterP)
+            posterR > 0 -> deepLink = com.tayyab.marketplace.ui.Routes.posterFor(rivalProductId = posterR)
+            rp > 0 -> deepLink = com.tayyab.marketplace.ui.Routes.rivalItem(rp)
+            intent.getBooleanExtra(w.EXTRA_OPEN_INTEL, false) -> deepLink = com.tayyab.marketplace.ui.Routes.INTEL
+        }
         if (intent.action == Intent.ACTION_SEND) {
             sharedText = listOfNotNull(intent.getStringExtra(Intent.EXTRA_SUBJECT), intent.getStringExtra(Intent.EXTRA_TEXT)).joinToString("\n").ifBlank { null }
         }

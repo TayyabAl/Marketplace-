@@ -104,6 +104,13 @@ fun ManageScreen(nav: NavHostController) {
         MenuItem(Icons.Outlined.NotificationsNone, tr("Alerts", "Alerts") + if (unread > 0) " ($unread)" else "", "", Routes.ALERTS)
     )
     val groups = listOf(
+        "Competitor Intel" to listOf(
+            MenuItem(Icons.Outlined.Insights, "Competitors", "Japan Electronics, Umar, Bismillah… add / edit", Routes.INTEL),
+            MenuItem(Icons.Outlined.LocalOffer, "Price Matrix", "Ek product, sab stores ki price + mera profit", Routes.compare()),
+            MenuItem(Icons.Outlined.Palette, "Poster Studio", "WhatsApp Status + Marketplace posters", Routes.POSTERS),
+            MenuItem(Icons.Outlined.PhotoLibrary, "Competitor ads", "Facebook Ad Library se save kiye ads", Routes.ADS_ALL),
+            MenuItem(Icons.Outlined.Storefront, "Discover", "Supplier websites par products dhoondo", Routes.DISCOVER)
+        ),
         tr("Business", "Business") to listOf(
             MenuItem(Icons.Outlined.MenuBook, tr("Catalogue Studio", "Catalogue Studio"), tr("PDF catalogue for customers", "Customers ke liye PDF catalogue"), Routes.CATALOGUE),
             MenuItem(Icons.Outlined.Storefront, tr("Suppliers & websites", "Suppliers & websites"), tr("Supplier database, sale pages, adapters", "Supplier database, sale pages"), Routes.SITES),

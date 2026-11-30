@@ -288,9 +288,12 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     entities = [
         ProductEntity::class, SourceEntity::class, PriceHistoryEntity::class, AlertEntity::class,
         IdeaEntity::class, SiteEntity::class, OrderEntity::class, LeadEntity::class,
-        CategoryEntity::class, ActivityEntity::class
+        CategoryEntity::class, ActivityEntity::class,
+        com.tayyab.marketplace.intel.RivalEntity::class, com.tayyab.marketplace.intel.RivalProductEntity::class,
+        com.tayyab.marketplace.intel.RivalPriceEntity::class, com.tayyab.marketplace.intel.RivalEventEntity::class,
+        com.tayyab.marketplace.intel.AdEntity::class, com.tayyab.marketplace.intel.PosterEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = true
 )
 abstract class MarketDb : RoomDatabase() {
@@ -304,11 +307,19 @@ abstract class MarketDb : RoomDatabase() {
     abstract fun leads(): LeadDao
     abstract fun categories(): CategoryDao
     abstract fun activity(): ActivityDao
+    abstract fun rivals(): com.tayyab.marketplace.intel.RivalDao
+    abstract fun rivalProducts(): com.tayyab.marketplace.intel.RivalProductDao
+    abstract fun rivalPrices(): com.tayyab.marketplace.intel.RivalPriceDao
+    abstract fun rivalEvents(): com.tayyab.marketplace.intel.RivalEventDao
+    abstract fun ads(): com.tayyab.marketplace.intel.AdDao
+    abstract fun posters(): com.tayyab.marketplace.intel.PosterDao
 
     companion object {
         fun build(context: Context): MarketDb =
             Room.databaseBuilder(context.applicationContext, MarketDb::class.java, "marketplace.db")
                 .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                // Fresh app (v4 is the first public schema of Marketplace 360)
+                .fallbackToDestructiveMigrationFrom(3)
                 .build()
     }
 }

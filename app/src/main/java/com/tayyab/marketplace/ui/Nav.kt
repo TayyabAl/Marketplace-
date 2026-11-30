@@ -4,7 +4,7 @@ import android.net.Uri
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.ShoppingBag
@@ -85,6 +85,18 @@ object Routes {
     fun editor(pid: Long, img: String) = "editor/$pid?img=${Uri.encode(img)}"
 
     fun product(id: Long) = "product/$id"
+
+    // ---- Competitor intelligence ----
+    const val INTEL = "intel"
+    const val POSTERS = "posters"
+    const val ADS_ALL = "ads/0"
+    fun rivalCatalog(rivalId: Long, filter: String = "") = "rival/$rivalId?f=$filter"
+    fun rivalItem(id: Long) = "ritem/$id"
+    fun rivalEdit(id: Long = 0) = "rivaledit/$id"
+    fun compare(q: String = "") = "compare?q=${Uri.encode(q)}"
+    fun adSpy(rivalId: Long) = "adspy/$rivalId"
+    fun ads(rivalId: Long) = "ads/$rivalId"
+    fun posterFor(productId: Long = 0, rivalProductId: Long = 0, posterId: Long = 0) = "poster?pid=$productId&rp=$rivalProductId&id=$posterId"
     /** id = 0 → new product; url → fetch it; draft = 1 → use app.pendingDraft */
     fun edit(id: Long = 0, url: String = "", draft: Boolean = false) = "edit/$id?url=${Uri.encode(url)}&draft=${if (draft) 1 else 0}"
     /** mode: "import" (default), "image" (pick images for product pid) */
@@ -97,14 +109,14 @@ private data class Tab(val route: String, val label: String, val icon: ImageVect
 
 private val tabs = listOf(
     Tab(Routes.HOME, "Home", Icons.Outlined.Home),
-    Tab(Routes.DISCOVER, "Discover", Icons.Outlined.Explore),
+    Tab(Routes.INTEL, "Intel", Icons.Outlined.Radar),
     Tab(Routes.PRODUCTS, "Products", Icons.Outlined.Storefront),
     Tab(Routes.ORDERS, "Sales", Icons.Outlined.ShoppingBag),
     Tab(Routes.MORE, "Manage", Icons.Outlined.Menu)
 )
 
 @Composable
-fun AppRoot(sharedText: String?, openProduct: Long?, openSales: Boolean = false, onConsumed: () -> Unit) {
+fun AppRoot(sharedText: String?, openProduct: Long?, openSales: Boolean = false, deepLink: String? = null, onConsumed: () -> Unit) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val current = entry?.destination?.route
@@ -119,6 +131,12 @@ fun AppRoot(sharedText: String?, openProduct: Long?, openSales: Boolean = false,
     }
     LaunchedEffect(openSales) {
         if (openSales) { app.pendingSalesTab = 0; nav.switchTab(Routes.ORDERS); onConsumed() }
+    }
+    LaunchedEffect(deepLink) {
+        if (deepLink != null) {
+            if (deepLink == Routes.INTEL) nav.switchTab(Routes.INTEL) else nav.navigate(deepLink)
+            onConsumed()
+        }
     }
     LaunchedEffect(openProduct) {
         if (openProduct != null && openProduct > 0) { nav.navigate(Routes.product(openProduct)); onConsumed() }
@@ -181,6 +199,36 @@ fun AppRoot(sharedText: String?, openProduct: Long?, openSales: Boolean = false,
                 com.tayyab.marketplace.ui.screens.ListingWizardScreen(nav, it.arguments?.getLong("pid") ?: 0L, it.arguments?.getString("url").orEmpty())
             }
             composable(Routes.RADAR) { RadarScreen(nav) }
+            composable(Routes.INTEL) { com.tayyab.marketplace.ui.screens.IntelScreen(nav) }
+            composable(Routes.POSTERS) { com.tayyab.marketplace.ui.screens.PostersScreen(nav) }
+            composable("rival/{id}?f={f}", arguments = listOf(navArgument("id") { type = NavType.LongType }, navArgument("f") { type = NavType.StringType; defaultValue = "" })) {
+                com.tayyab.marketplace.ui.screens.RivalCatalogScreen(nav, it.arguments?.getLong("id") ?: 0L, it.arguments?.getString("f").orEmpty())
+            }
+            composable("ritem/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
+                com.tayyab.marketplace.ui.screens.RivalItemScreen(nav, it.arguments?.getLong("id") ?: 0L)
+            }
+            composable("rivaledit/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
+                com.tayyab.marketplace.ui.screens.RivalEditScreen(nav, it.arguments?.getLong("id") ?: 0L)
+            }
+            composable("compare?q={q}", arguments = listOf(navArgument("q") { type = NavType.StringType; defaultValue = "" })) {
+                com.tayyab.marketplace.ui.screens.CompareScreen(nav, it.arguments?.getString("q").orEmpty())
+            }
+            composable("adspy/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
+                com.tayyab.marketplace.ui.screens.AdSpyScreen(nav, it.arguments?.getLong("id") ?: 0L)
+            }
+            composable("ads/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
+                com.tayyab.marketplace.ui.screens.AdsScreen(nav, it.arguments?.getLong("id") ?: 0L)
+            }
+            composable(
+                "poster?pid={pid}&rp={rp}&id={id}",
+                arguments = listOf(
+                    navArgument("pid") { type = NavType.LongType; defaultValue = 0L },
+                    navArgument("rp") { type = NavType.LongType; defaultValue = 0L },
+                    navArgument("id") { type = NavType.LongType; defaultValue = 0L }
+                )
+            ) {
+                com.tayyab.marketplace.ui.screens.PosterStudioScreen(nav, it.arguments?.getLong("pid") ?: 0L, it.arguments?.getLong("rp") ?: 0L, it.arguments?.getLong("id") ?: 0L)
+            }
             composable(Routes.ORDERS) { com.tayyab.marketplace.ui.screens.SalesScreen(nav) }
             composable(Routes.GALLERY) { com.tayyab.marketplace.ui.screens.GalleryScreen(nav) }
             composable(Routes.MORE) { com.tayyab.marketplace.ui.screens.ManageScreen(nav) }

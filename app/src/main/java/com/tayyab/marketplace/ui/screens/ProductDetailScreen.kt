@@ -73,7 +73,7 @@ import com.tayyab.marketplace.ui.theme.Warning
 import com.tayyab.marketplace.ui.toast
 import kotlinx.coroutines.launch
 
-private val detailTabs = listOf("Overview", "Compare", "Pricing", "FB Kit", "Images", "Orders")
+private val detailTabs = listOf("Overview", "Compare", "Pricing", "FB Kit", "Images", "Orders", "Competitors")
 
 @Composable
 fun ProductDetailScreen(nav: NavHostController, id: Long) {
@@ -126,7 +126,8 @@ fun ProductDetailScreen(nav: NavHostController, id: Long) {
                 2 -> PricingTab(p, sources)
                 3 -> FbKitTab(p)
                 4 -> ImagesTab(nav, p)
-                else -> ProductOrdersTab(nav, p)
+                5 -> ProductOrdersTab(nav, p)
+                else -> ProductRivalsTab(nav, p.id)
             }
         }
     }

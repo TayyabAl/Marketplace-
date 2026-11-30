@@ -34,7 +34,11 @@ data class AppSettings(
     val uiLanguage: String = "EN",
     /** Monthly profit goal (paisa) */
     val monthlyTarget: Long = 10_000_000,
-    val posterBadge: String = "Mega Sale"
+    val posterBadge: String = "Mega Sale",
+    // Competitor intelligence
+    val rivalHours: Int = 6,
+    val posterTemplate: String = "midnight_gold",
+    val undercutStep: Long = 50_000        // Rs 500 below the cheapest competitor
 )
 
 class SettingsStore(context: Context) {
@@ -69,7 +73,10 @@ class SettingsStore(context: Context) {
             listingLanguage = prefs.getString("listingLanguage", d.listingLanguage) ?: d.listingLanguage,
             uiLanguage = prefs.getString("uiLanguage", d.uiLanguage) ?: d.uiLanguage,
             monthlyTarget = prefs.getLong("monthlyTarget", d.monthlyTarget),
-            posterBadge = prefs.getString("posterBadge", d.posterBadge) ?: d.posterBadge
+            posterBadge = prefs.getString("posterBadge", d.posterBadge) ?: d.posterBadge,
+            rivalHours = prefs.getInt("rivalHours", d.rivalHours),
+            posterTemplate = prefs.getString("posterTemplate", d.posterTemplate) ?: d.posterTemplate,
+            undercutStep = prefs.getLong("undercutStep", d.undercutStep)
         )
     }
 
@@ -100,6 +107,9 @@ class SettingsStore(context: Context) {
             .putString("uiLanguage", s.uiLanguage)
             .putLong("monthlyTarget", s.monthlyTarget)
             .putString("posterBadge", s.posterBadge)
+            .putInt("rivalHours", s.rivalHours)
+            .putString("posterTemplate", s.posterTemplate)
+            .putLong("undercutStep", s.undercutStep)
             .apply()
         _state.value = s
     }
