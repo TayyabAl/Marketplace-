@@ -317,9 +317,7 @@ abstract class MarketDb : RoomDatabase() {
     companion object {
         fun build(context: Context): MarketDb =
             Room.databaseBuilder(context.applicationContext, MarketDb::class.java, "marketplace.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
-                // Fresh app (v4 is the first public schema of Marketplace 360)
-                .fallbackToDestructiveMigrationFrom(3)
+                // Marketplace 360 starts at schema v4 (fresh database file); future migrations start from 4.
                 .build()
     }
 }
