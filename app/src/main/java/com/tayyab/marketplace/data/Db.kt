@@ -10,314 +10,127 @@ import androidx.room.Query
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
-import androidx.room.migration.Migration
-import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
+private const val ITEM_ROW = """SELECT i.id, i.storeId, s.name AS storeName, s.role AS role, i.title, i.brand, i.category, i.modelKey, i.url, i.imageUrl,
+    i.price, i.oldPrice, i.prevPrice, i.available, i.firstSeen, i.lastChangedAt FROM items i JOIN stores s ON s.id = i.storeId"""
+
 @Dao
-interface ProductDao {
-    @Query(
-        """SELECT p.id, p.sku, p.title, p.brand, p.images, p.myPrice, p.costBasis, p.status, p.listedAt, p.favorite, p.createdAt,
-        (SELECT MIN(s.price) FROM sources s WHERE s.productId = p.id AND s.available = 1 AND s.price IS NOT NULL) AS bestCost,
-        (SELECT COUNT(*) FROM sources s WHERE s.productId = p.id) AS sourceCount
-        , p.bizCategory AS bizCategory
-        FROM products p ORDER BY p.updatedAt DESC"""
-    )
-    fun observeRows(): Flow<List<ProductRow>>
-
-    @Query("SELECT * FROM products WHERE id = :id")
-    fun observe(id: Long): Flow<ProductEntity?>
-
-    @Query("SELECT * FROM products WHERE id = :id")
-    suspend fun get(id: Long): ProductEntity?
-
-    @Query("SELECT * FROM products ORDER BY updatedAt DESC")
-    suspend fun all(): List<ProductEntity>
-
-    @Query("SELECT * FROM products WHERE id IN (:ids)")
-    suspend fun byIds(ids: List<Long>): List<ProductEntity>
-
-    @Query("SELECT * FROM products WHERE status = 'LISTED'")
-    suspend fun listed(): List<ProductEntity>
-
-    @Insert
-    suspend fun insert(p: ProductEntity): Long
-
-    @Update
-    suspend fun update(p: ProductEntity)
-
-    @Delete
-    suspend fun delete(p: ProductEntity)
-
-    @Query("SELECT COUNT(*) FROM products")
-    fun countFlow(): Flow<Int>
-
-    @Query("DELETE FROM products")
-    suspend fun clear()
+interface StoreDao {
+    @Query("SELECT * FROM stores ORDER BY enabled DESC, name ASC") fun observe(): Flow<List<Store>>
+    @Query("SELECT * FROM stores ORDER BY enabled DESC, name ASC") suspend fun all(): List<Store>
+    @Query("SELECT * FROM stores WHERE id = :id") suspend fun get(id: Long): Store?
+    @Query("SELECT * FROM stores WHERE id = :id") fun observe(id: Long): Flow<Store?>
+    @Query("SELECT COUNT(*) FROM stores") suspend fun count(): Int
+    @Insert suspend fun insert(s: Store): Long
+    @Update suspend fun update(s: Store)
+    @Delete suspend fun delete(s: Store)
 }
 
 @Dao
-interface SourceDao {
-    @Query("SELECT * FROM sources WHERE productId = :productId ORDER BY CASE WHEN price IS NULL THEN 1 ELSE 0 END, price ASC")
-    fun observeFor(productId: Long): Flow<List<SourceEntity>>
+interface ItemDao {
+    @Query("SELECT * FROM items WHERE storeId = :storeId") suspend fun forStore(storeId: Long): List<Item>
+    @Query("SELECT * FROM items WHERE id = :id") suspend fun get(id: Long): Item?
+    @Query("SELECT * FROM items WHERE id = :id") fun observe(id: Long): Flow<Item?>
 
-    @Query("SELECT * FROM sources WHERE productId = :productId")
-    suspend fun forProduct(productId: Long): List<SourceEntity>
+    @Query(ITEM_ROW + """ WHERE i.gone = 0 AND s.enabled = 1 AND (:storeId = 0 OR i.storeId = :storeId)
+        AND (:q = '' OR i.title LIKE '%' || :q || '%' OR i.brand LIKE '%' || :q || '%' OR i.category LIKE '%' || :q || '%' OR i.modelKey LIKE '%' || :qKey || '%')
+        ORDER BY COALESCE(i.lastChangedAt, i.firstSeen) DESC LIMIT :limit""")
+    fun search(storeId: Long, q: String, qKey: String, limit: Int): Flow<List<ItemRow>>
 
-    @Query("SELECT * FROM sources WHERE watch = 1 AND url != ''")
-    suspend fun watched(): List<SourceEntity>
+    @Query(ITEM_ROW + """ WHERE i.gone = 0 AND s.enabled = 1 AND (:q = '' OR i.title LIKE '%' || :q || '%' OR i.category LIKE '%' || :q || '%' OR i.brand LIKE '%' || :q || '%') LIMIT :limit""")
+    suspend fun searchOnce(q: String, limit: Int): List<ItemRow>
 
-    @Query("SELECT * FROM sources WHERE id = :id")
-    suspend fun get(id: Long): SourceEntity?
+    @Query(ITEM_ROW + " WHERE i.gone = 0 AND s.enabled = 1 AND i.modelKey LIKE '%' || :code || '%'")
+    suspend fun byModel(code: String): List<ItemRow>
 
-    @Query("SELECT * FROM sources")
-    suspend fun all(): List<SourceEntity>
+    @Query(ITEM_ROW + """ WHERE i.gone = 0 AND s.enabled = 1 AND s.role != 'COMPETITOR' AND i.available = 1 AND i.price BETWEEN :minP AND :maxP
+        ORDER BY CASE WHEN i.oldPrice > i.price THEN 0 ELSE 1 END, COALESCE(i.lastChangedAt, i.firstSeen) DESC LIMIT :limit""")
+    suspend fun supplierCandidates(minP: Long, maxP: Long, limit: Int): List<ItemRow>
 
-    @Insert
-    suspend fun insert(s: SourceEntity): Long
+    @Query(ITEM_ROW + " WHERE i.id = :id") suspend fun row(id: Long): ItemRow?
 
-    @Update
-    suspend fun update(s: SourceEntity)
-
-    @Delete
-    suspend fun delete(s: SourceEntity)
-
-    @Query("DELETE FROM sources")
-    suspend fun clear()
+    @Query("SELECT COUNT(*) FROM items WHERE gone = 0") fun countFlow(): Flow<Int>
+    @Insert suspend fun insertAll(items: List<Item>): List<Long>
+    @Update suspend fun updateAll(items: List<Item>)
+    @Query("DELETE FROM items WHERE storeId = :storeId") suspend fun deleteForStore(storeId: Long)
 }
 
 @Dao
-interface HistoryDao {
-    @Query("SELECT * FROM price_history WHERE productId = :productId ORDER BY at ASC")
-    fun observeFor(productId: Long): Flow<List<PriceHistoryEntity>>
-
-    @Query("SELECT * FROM price_history")
-    suspend fun all(): List<PriceHistoryEntity>
-
-    @Insert
-    suspend fun insert(h: PriceHistoryEntity): Long
-
-    @Query("DELETE FROM price_history")
-    suspend fun clear()
+interface ItemPriceDao {
+    @Query("SELECT * FROM item_prices WHERE itemId = :itemId ORDER BY at ASC") fun observe(itemId: Long): Flow<List<ItemPrice>>
+    @Insert suspend fun insertAll(p: List<ItemPrice>)
+    @Query("DELETE FROM item_prices WHERE at < :before") suspend fun prune(before: Long)
 }
 
 @Dao
-interface AlertDao {
-    @Query("SELECT * FROM alerts ORDER BY at DESC LIMIT 300")
-    fun observeAll(): Flow<List<AlertEntity>>
-
-    @Query("SELECT COUNT(*) FROM alerts WHERE read = 0")
-    fun unreadCount(): Flow<Int>
-
-    @Query("SELECT * FROM alerts WHERE productId = :productId ORDER BY at DESC")
-    fun observeFor(productId: Long): Flow<List<AlertEntity>>
-
-    @Query("SELECT * FROM alerts")
-    suspend fun all(): List<AlertEntity>
-
-    @Insert
-    suspend fun insert(a: AlertEntity): Long
-
-    @Query("UPDATE alerts SET read = 1")
-    suspend fun markAllRead()
-
-    @Query("UPDATE alerts SET read = 1 WHERE id = :id")
-    suspend fun markRead(id: Long)
-
-    @Query("DELETE FROM alerts")
-    suspend fun clear()
+interface SignalDao {
+    @Query("SELECT * FROM signals ORDER BY score DESC, at DESC") fun observe(): Flow<List<Signal>>
+    @Query("SELECT * FROM signals ORDER BY score DESC") suspend fun all(): List<Signal>
+    @Insert suspend fun insertAll(s: List<Signal>)
+    @Query("DELETE FROM signals WHERE source = :source") suspend fun clearSource(source: String)
+    @Query("DELETE FROM signals WHERE id = :id") suspend fun delete(id: Long)
 }
 
 @Dao
-interface IdeaDao {
-    @Query("SELECT * FROM ideas ORDER BY starred DESC, createdAt DESC")
-    fun observeAll(): Flow<List<IdeaEntity>>
-
-    @Query("SELECT * FROM ideas")
-    suspend fun all(): List<IdeaEntity>
-
-    @Insert
-    suspend fun insert(i: IdeaEntity): Long
-
-    @Update
-    suspend fun update(i: IdeaEntity)
-
-    @Delete
-    suspend fun delete(i: IdeaEntity)
-
-    @Query("DELETE FROM ideas")
-    suspend fun clear()
+interface AdDao {
+    @Query("SELECT * FROM ads ORDER BY starred DESC, CASE WHEN startedAt IS NULL THEN 1 ELSE 0 END, startedAt ASC, lastSeenAt DESC") fun observe(): Flow<List<Ad>>
+    @Query("SELECT * FROM ads") suspend fun all(): List<Ad>
+    @Query("SELECT * FROM ads WHERE libraryId = :lib") suspend fun find(lib: String): Ad?
+    @Query("SELECT COUNT(*) FROM ads") fun countFlow(): Flow<Int>
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(a: Ad): Long
+    @Update suspend fun update(a: Ad)
+    @Delete suspend fun delete(a: Ad)
 }
 
 @Dao
-interface SiteDao {
-    @Query("SELECT * FROM sites ORDER BY sort ASC, id ASC")
-    fun observeAll(): Flow<List<SiteEntity>>
-
-    @Query("SELECT * FROM sites ORDER BY sort ASC, id ASC")
-    suspend fun all(): List<SiteEntity>
-
-    @Query("SELECT * FROM sites WHERE id = :id")
-    suspend fun get(id: Long): SiteEntity?
-
-    @Query("SELECT COUNT(*) FROM sites")
-    suspend fun count(): Int
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(s: SiteEntity): Long
-
-    @Delete
-    suspend fun delete(s: SiteEntity)
-
-    @Query("DELETE FROM sites")
-    suspend fun clear()
+interface ListingDao {
+    @Query("SELECT * FROM listings ORDER BY CASE status WHEN 'LIVE' THEN 0 WHEN 'DRAFT' THEN 1 WHEN 'PAUSED' THEN 2 ELSE 3 END, updatedAt DESC") fun observe(): Flow<List<Listing>>
+    @Query("SELECT * FROM listings") suspend fun all(): List<Listing>
+    @Query("SELECT * FROM listings WHERE id = :id") fun observe(id: Long): Flow<Listing?>
+    @Query("SELECT * FROM listings WHERE id = :id") suspend fun get(id: Long): Listing?
+    @Query("SELECT * FROM listings WHERE supplierItemId = :itemId") suspend fun bySupplierItem(itemId: Long): List<Listing>
+    @Insert suspend fun insert(l: Listing): Long
+    @Update suspend fun update(l: Listing)
+    @Delete suspend fun delete(l: Listing)
 }
 
 @Dao
 interface OrderDao {
-    @Query("SELECT * FROM orders ORDER BY createdAt DESC")
-    fun observeAll(): Flow<List<OrderEntity>>
-
-    @Query("SELECT * FROM orders WHERE productId = :productId ORDER BY createdAt DESC")
-    fun observeFor(productId: Long): Flow<List<OrderEntity>>
-
-    @Query("SELECT * FROM orders WHERE id = :id")
-    suspend fun get(id: Long): OrderEntity?
-
-    @Query("SELECT * FROM orders")
-    suspend fun all(): List<OrderEntity>
-
-    @Insert
-    suspend fun insert(o: OrderEntity): Long
-
-    @Update
-    suspend fun update(o: OrderEntity)
-
-    @Delete
-    suspend fun delete(o: OrderEntity)
-
-    @Query("DELETE FROM orders")
-    suspend fun clear()
+    @Query("SELECT * FROM orders ORDER BY updatedAt DESC") fun observe(): Flow<List<Order>>
+    @Query("SELECT * FROM orders") suspend fun all(): List<Order>
+    @Query("SELECT * FROM orders WHERE id = :id") suspend fun get(id: Long): Order?
+    @Insert suspend fun insert(o: Order): Long
+    @Update suspend fun update(o: Order)
+    @Delete suspend fun delete(o: Order)
 }
 
 @Dao
-interface LeadDao {
-    @Query("SELECT * FROM leads ORDER BY CASE WHEN status IN ('ORDERED','LOST') THEN 1 ELSE 0 END, COALESCE(followUpAt, updatedAt) ASC")
-    fun observeAll(): Flow<List<LeadEntity>>
-
-    @Query("SELECT * FROM leads WHERE id = :id")
-    suspend fun get(id: Long): LeadEntity?
-
-    @Query("SELECT * FROM leads WHERE followUpAt IS NOT NULL AND followUpAt <= :now AND status IN ('NEW','TALKING','OFFER')")
-    suspend fun dueFollowUps(now: Long): List<LeadEntity>
-
-    @Insert
-    suspend fun insert(l: LeadEntity): Long
-
-    @Update
-    suspend fun update(l: LeadEntity)
-
-    @Delete
-    suspend fun delete(l: LeadEntity)
-}
-
-@Dao
-interface CategoryDao {
-    @Query("SELECT * FROM categories ORDER BY sort ASC, name ASC")
-    fun observeAll(): Flow<List<CategoryEntity>>
-
-    @Query("SELECT * FROM categories ORDER BY sort ASC, name ASC")
-    suspend fun all(): List<CategoryEntity>
-
-    @Query("SELECT COUNT(*) FROM categories")
-    suspend fun count(): Int
-
-    @Insert
-    suspend fun insert(c: CategoryEntity): Long
-
-    @Update
-    suspend fun update(c: CategoryEntity)
-
-    @Delete
-    suspend fun delete(c: CategoryEntity)
-
-    @Query("DELETE FROM categories WHERE parentId = :parentId")
-    suspend fun deleteChildren(parentId: Long)
-}
-
-@Dao
-interface ActivityDao {
-    @Query("SELECT * FROM activity ORDER BY at DESC LIMIT :limit")
-    fun observeRecent(limit: Int): Flow<List<ActivityEntity>>
-
-    @Insert
-    suspend fun insert(a: ActivityEntity): Long
-
-    @Query("DELETE FROM activity WHERE at < :before")
-    suspend fun prune(before: Long)
-}
-
-val MIGRATION_2_3 = object : Migration(2, 3) {
-    override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("ALTER TABLE products ADD COLUMN bizCategory TEXT NOT NULL DEFAULT ''")
-        db.execSQL("ALTER TABLE products ADD COLUMN subcategory TEXT NOT NULL DEFAULT ''")
-        db.execSQL("ALTER TABLE products ADD COLUMN uuid TEXT NOT NULL DEFAULT ''")
-        db.execSQL("UPDATE products SET uuid = lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-' || hex(randomblob(2)) || '-' || hex(randomblob(2)) || '-' || hex(randomblob(6))) WHERE uuid = ''")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `categories` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, `parentId` INTEGER, `keywords` TEXT NOT NULL, `sort` INTEGER NOT NULL)")
-        db.execSQL("CREATE TABLE IF NOT EXISTS `activity` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `at` INTEGER NOT NULL, `kind` TEXT NOT NULL, `message` TEXT NOT NULL, `productId` INTEGER)")
-    }
-}
-
-val MIGRATION_1_2 = object : Migration(1, 2) {
-    override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("ALTER TABLE sites ADD COLUMN phone TEXT NOT NULL DEFAULT ''")
-        db.execSQL("ALTER TABLE sites ADD COLUMN city TEXT NOT NULL DEFAULT ''")
-        db.execSQL("ALTER TABLE sites ADD COLUMN category TEXT NOT NULL DEFAULT ''")
-        db.execSQL("ALTER TABLE sites ADD COLUMN notes TEXT NOT NULL DEFAULT ''")
-        db.execSQL("ALTER TABLE sites ADD COLUMN rating INTEGER NOT NULL DEFAULT 0")
-        db.execSQL(
-            "CREATE TABLE IF NOT EXISTS `leads` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `name` TEXT NOT NULL, " +
-                "`phone` TEXT NOT NULL, `productId` INTEGER, `productTitle` TEXT NOT NULL, `channel` TEXT NOT NULL, " +
-                "`status` TEXT NOT NULL, `offer` INTEGER, `followUpAt` INTEGER, `notes` TEXT NOT NULL, " +
-                "`createdAt` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL)"
-        )
-    }
+interface EventDao {
+    @Query("SELECT * FROM events ORDER BY at DESC LIMIT :limit") fun observe(limit: Int): Flow<List<Event>>
+    @Query("SELECT COUNT(*) FROM events WHERE read = 0") fun unread(): Flow<Int>
+    @Insert suspend fun insertAll(e: List<Event>)
+    @Query("UPDATE events SET read = 1") suspend fun markRead()
+    @Query("DELETE FROM events WHERE at < :before") suspend fun prune(before: Long)
 }
 
 @Database(
-    entities = [
-        ProductEntity::class, SourceEntity::class, PriceHistoryEntity::class, AlertEntity::class,
-        IdeaEntity::class, SiteEntity::class, OrderEntity::class, LeadEntity::class,
-        CategoryEntity::class, ActivityEntity::class,
-        com.tayyab.marketplace.intel.RivalEntity::class, com.tayyab.marketplace.intel.RivalProductEntity::class,
-        com.tayyab.marketplace.intel.RivalPriceEntity::class, com.tayyab.marketplace.intel.RivalEventEntity::class,
-        com.tayyab.marketplace.intel.AdEntity::class, com.tayyab.marketplace.intel.PosterEntity::class
-    ],
-    version = 4,
+    entities = [Store::class, Item::class, ItemPrice::class, Signal::class, Ad::class, Listing::class, Order::class, Event::class],
+    version = 1,
     exportSchema = true
 )
-abstract class MarketDb : RoomDatabase() {
-    abstract fun products(): ProductDao
-    abstract fun sources(): SourceDao
-    abstract fun history(): HistoryDao
-    abstract fun alerts(): AlertDao
-    abstract fun ideas(): IdeaDao
-    abstract fun sites(): SiteDao
+abstract class AppDb : RoomDatabase() {
+    abstract fun stores(): StoreDao
+    abstract fun items(): ItemDao
+    abstract fun prices(): ItemPriceDao
+    abstract fun signals(): SignalDao
+    abstract fun ads(): AdDao
+    abstract fun listings(): ListingDao
     abstract fun orders(): OrderDao
-    abstract fun leads(): LeadDao
-    abstract fun categories(): CategoryDao
-    abstract fun activity(): ActivityDao
-    abstract fun rivals(): com.tayyab.marketplace.intel.RivalDao
-    abstract fun rivalProducts(): com.tayyab.marketplace.intel.RivalProductDao
-    abstract fun rivalPrices(): com.tayyab.marketplace.intel.RivalPriceDao
-    abstract fun rivalEvents(): com.tayyab.marketplace.intel.RivalEventDao
-    abstract fun ads(): com.tayyab.marketplace.intel.AdDao
-    abstract fun posters(): com.tayyab.marketplace.intel.PosterDao
+    abstract fun events(): EventDao
 
     companion object {
-        fun build(context: Context): MarketDb =
-            Room.databaseBuilder(context.applicationContext, MarketDb::class.java, "marketplace.db")
-                // Marketplace 360 starts at schema v4 (fresh database file); future migrations start from 4.
-                .build()
+        fun build(context: Context): AppDb =
+            Room.databaseBuilder(context.applicationContext, AppDb::class.java, "m360.db").build()
     }
 }

@@ -1,169 +1,232 @@
 package com.tayyab.marketplace.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
-import androidx.compose.material.icons.outlined.TrendingUp
-import androidx.compose.material.icons.outlined.TrendingDown
-import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material.icons.outlined.Block
-import androidx.compose.material.icons.outlined.Update
-import com.tayyab.marketplace.core.Dates
-import com.tayyab.marketplace.data.AlertKind
-import com.tayyab.marketplace.data.AppSettings
-import com.tayyab.marketplace.data.CodStatus
-import com.tayyab.marketplace.data.OrderEntity
-import com.tayyab.marketplace.data.OrderStatus
-import com.tayyab.marketplace.data.ProductRow
-import com.tayyab.marketplace.data.ProductStatus
-import com.tayyab.marketplace.domain.FlowEngine
-import com.tayyab.marketplace.domain.FlowStep
-import com.tayyab.marketplace.domain.OrderMath
-import com.tayyab.marketplace.domain.PricingEngine
-import com.tayyab.marketplace.domain.PricingInput
-import com.tayyab.marketplace.ui.ActionTile
-import com.tayyab.marketplace.ui.AnimatedMoney
-import com.tayyab.marketplace.ui.BrandLogo
-import com.tayyab.marketplace.ui.GradientCard
-import com.tayyab.marketplace.ui.LocalApp
-import com.tayyab.marketplace.ui.Routes
-import com.tayyab.marketplace.ui.SCard
-import com.tayyab.marketplace.ui.SectionTitle
-import com.tayyab.marketplace.ui.StatTile
-import com.tayyab.marketplace.ui.Thumb
-import com.tayyab.marketplace.ui.Wordmark
-import com.tayyab.marketplace.ui.money
-import com.tayyab.marketplace.ui.switchTab
-import com.tayyab.marketplace.ui.theme.LocalSaleTheme
-import com.tayyab.marketplace.ui.theme.Negative
-import com.tayyab.marketplace.ui.theme.Positive
-import com.tayyab.marketplace.ui.theme.Warning
-import com.tayyab.marketplace.ui.toast
-import com.tayyab.marketplace.work.PriceWatchWorker
+import com.tayyab.marketplace.data.EventKind
+import com.tayyab.marketplace.engine.Opportunity
+import com.tayyab.marketplace.ui.*
+import com.tayyab.marketplace.ui.theme.*
+import kotlinx.coroutines.launch
 
-object Insights {
-    const val DAY = 24L * 60 * 60 * 1000
+@Composable
+fun HomeScreen(nav: NavHostController) {
+    val app = LocalApp.current
+    val scope = rememberCoroutineScope()
+    val s by app.settings.state.collectAsState()
+    val orders by app.repo.orders().collectAsState(initial = emptyList())
+    val listings by app.repo.listings().collectAsState(initial = emptyList())
+    val events by remember { app.repo.events(20) }.collectAsState(initial = emptyList())
+    val itemCount by app.repo.itemCount().collectAsState(initial = 0)
+    var top by remember { mutableStateOf<List<Opportunity>?>(null) }
+    var busy by remember { mutableStateOf<String?>(null) }
+    val goal = remember(orders, listings, s) { app.repo.goal(orders, listings, s) }
+    LaunchedEffect(itemCount) { top = app.repo.opportunities(limit = 8) }
 
-    fun isStale(p: ProductRow, s: AppSettings, now: Long = System.currentTimeMillis()): Boolean =
-        p.status == ProductStatus.LISTED && p.listedAt != null && now - p.listedAt >= s.staleDays * DAY
-
-    fun input(cost: Long, s: AppSettings) = PricingInput(
-        cost = cost, delivery = s.deliveryCost, packaging = s.packaging, codFeeBp = s.codFeeBp, returnRiskBp = s.returnRiskBp,
-        targetMarginBp = s.targetMarginBp, minProfit = s.minProfit, roundStep = s.roundStep, end99 = s.end99
-    )
-
-    fun profit(p: ProductRow, s: AppSettings): Long? {
-        val price = p.myPrice ?: return null
-        val cost = p.bestCost ?: return null
-        return PricingEngine.profitAt(price, input(cost, s))
+    fun refreshAll() {
+        if (busy != null) return
+        scope.launch {
+            busy = "Suppliers sync…"
+            runCatching { app.repo.syncAll { busy = it } }
+            busy = "Google Trends + search…"
+            runCatching { app.repo.refreshTrends() }
+            busy = "Products rank ho rahe hain…"
+            top = app.repo.opportunities(limit = 8)
+            busy = null
+        }
     }
 
-    fun lossRisk(p: ProductRow, s: AppSettings): Boolean {
-        if (p.status == ProductStatus.ARCHIVED || p.status == ProductStatus.SOLD_OUT) return false
-        val pr = profit(p, s) ?: return false
-        return pr < s.minProfit
+    LazyColumn(
+        Modifier.fillMaxSize().background(Navy).statusBarsPadding(),
+        contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Assalam o Alaikum 👋", color = Muted, style = MaterialTheme.typography.labelMedium)
+                    Text(s.businessName, color = Ink, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Box(Modifier.size(44.dp).clip(CircleShape).background(GoldBrush), contentAlignment = Alignment.Center) {
+                    Text(s.businessName.take(1).uppercase(), color = Color(0xFF1A1200), fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        // ---- goal ----
+        item {
+            Hero {
+                Text("MAHANA TARGET", color = Gold2, style = MaterialTheme.typography.labelSmall)
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text("\$${s.targetUsd}", color = Ink, style = MaterialTheme.typography.displaySmall)
+                    WGap(8.dp)
+                    Text("= ${money(goal.target)} profit", color = Muted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 6.dp))
+                }
+                Gap(8.dp)
+                Bar(goal.progress)
+                Gap(6.dp)
+                Row {
+                    Text("Kamaya: ${money(goal.earned)}", color = Green, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                    Text("${(goal.progress * 100).toInt()}%", color = Gold2, style = MaterialTheme.typography.labelMedium)
+                }
+                Gap(12.dp)
+                Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Stat(if (goal.salesNeeded >= 9999) "—" else "${goal.salesNeeded}", "sales baqi", Modifier.weight(1f), Gold2)
+                    Stat("%.1f".format(goal.perDay), "sales / din", Modifier.weight(1f))
+                    Stat(money(goal.avgProfit), "profit / sale", Modifier.weight(1.3f))
+                }
+                Gap(6.dp)
+                Text("${goal.daysLeft} din baqi • pipeline mein ${money(goal.pipeline)} profit • zero investment: pehle order, phir supplier se khareed",
+                    color = Muted, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        // ---- quick actions ----
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                QuickTile(Icons.Outlined.TravelExplore, "Hunt", Modifier.weight(1f)) { nav.tab(Routes.HUNT) }
+                QuickTile(Icons.Outlined.Campaign, "FB Ads", Modifier.weight(1f)) { nav.navigate(Routes.ADS) }
+                QuickTile(Icons.Outlined.Storefront, "Store", Modifier.weight(1f)) { nav.tab(Routes.STORE) }
+                QuickTile(Icons.Outlined.Warehouse, "Suppliers", Modifier.weight(1f)) { nav.navigate(Routes.SUPPLIERS) }
+            }
+        }
+        item {
+            if (busy != null) {
+                Glass { Text(busy.orEmpty(), color = Gold2, style = MaterialTheme.typography.labelMedium); Gap(6.dp); LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold, trackColor = Line) }
+            } else GoldButton("Market scan karo (suppliers + trends)", Modifier.fillMaxWidth(), Icons.Outlined.Radar) { refreshAll() }
+        }
+        // ---- today's best ----
+        item { Section("Aaj ke best products", "Sab dekho") { nav.tab(Routes.HUNT) } }
+        item {
+            val list = top
+            when {
+                list == null -> LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold, trackColor = Line)
+                list.isEmpty() -> Glass { Empty("Abhi data nahi", "\"Market scan karo\" dabayein — suppliers ka catalogue aur Google trends aa jayenge, phir app zero-investment products rank karega.", Icons.Outlined.Radar) }
+                else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    items(list, key = { it.item.id }) { o -> OppMiniCard(o) { nav.navigate(Routes.opportunity(o.item.id)) } }
+                }
+            }
+        }
+        // ---- store snapshot ----
+        item {
+            val live = listings.count { it.status == "LIVE" }
+            Glass(onClick = { nav.tab(Routes.STORE) }) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Storefront, null, tint = Gold); WGap(8.dp)
+                    Text("Mera Mini Store", color = Ink, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Icon(Icons.Outlined.ChevronRight, null, tint = Muted)
+                }
+                Gap(8.dp)
+                Row {
+                    Stat("${listings.size}", "products", Modifier.weight(1f))
+                    Stat("$live", "live", Modifier.weight(1f), Green)
+                    Stat("${orders.count { it.status in com.tayyab.marketplace.data.OrderStatus.open }}", "open orders", Modifier.weight(1f), Gold2)
+                }
+            }
+        }
+        // ---- alerts ----
+        if (events.isNotEmpty()) {
+            item { Section("Alerts") }
+            items(events.take(8), key = { it.id }) { e ->
+                Glass(padding = 12.dp, onClick = { e.listingId?.let { nav.navigate(Routes.listing(it)) } ?: e.itemId?.let { nav.navigate(Routes.opportunity(it)) } }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Tag(EventKind.label(e.kind), when (e.kind) { EventKind.PRICE_DROP, EventKind.HOT -> Green; EventKind.UNDERCUT, EventKind.MARGIN_RISK, EventKind.OUT -> Red; else -> Gold })
+                        WGap(8.dp)
+                        Text(e.title, color = Ink, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    }
+                    if (e.detail.isNotBlank()) Text(e.detail, color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+        item { Text("Marketplace 360 • Prepared by Tayyab Shoukat", color = Muted.copy(alpha = 0.6f), style = MaterialTheme.typography.labelSmall, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) }
     }
-
-    fun isOpen(o: OrderEntity) = o.status !in listOf(OrderStatus.DELIVERED, OrderStatus.RETURNED, OrderStatus.CANCELLED)
-
-    fun codPending(orders: List<OrderEntity>): Long = orders
-        .filter { (it.status == OrderStatus.DELIVERED || it.status == OrderStatus.DISPATCHED) && it.codStatus != CodStatus.RECEIVED }
-        .sumOf { OrderMath.codDue(it) }
-
-    fun monthProfit(orders: List<OrderEntity>, now: Long = System.currentTimeMillis()): Long {
-        val start = Dates.startOfMonth(now)
-        return orders.filter { it.updatedAt >= start && (it.status == OrderStatus.DELIVERED || it.status == OrderStatus.RETURNED) }
-            .sumOf { OrderMath.actualProfit(it) }
-    }
-
-    fun imageCount(p: ProductRow) = p.images.lineSequence().count { it.isNotBlank() }
-
-    fun flow(p: ProductRow, orders: List<OrderEntity>) =
-        FlowEngine.state(p.sourceCount, p.myPrice, imageCount(p), p.status, orders.filter { it.productId == p.id })
 }
 
 @Composable
-fun ProductMini(p: ProductRow, note: String, noteColor: Color, onClick: () -> Unit) {
-    SCard(onClick = onClick, padding = 10.dp) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Thumb(p.mainImage, 46.dp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(p.title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("${p.sku} • ${money(p.myPrice)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(note, color = noteColor, style = MaterialTheme.typography.labelMedium)
-        }
+private fun QuickTile(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clip(RoundedCornerShape(18.dp)).background(Card).clickable(onClick = onClick).padding(vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Gold.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) { Icon(icon, null, tint = Gold) }
+        Gap(6.dp)
+        Text(label, color = Ink, style = MaterialTheme.typography.labelMedium, maxLines = 1)
     }
 }
 
 @Composable
-fun AlertRow(a: com.tayyab.marketplace.data.AlertEntity, onClick: () -> Unit) {
-    val (icon, color) = when (a.kind) {
-        AlertKind.PRICE_UP -> androidx.compose.material.icons.Icons.Outlined.TrendingUp to Negative
-        AlertKind.PRICE_DOWN -> androidx.compose.material.icons.Icons.Outlined.TrendingDown to Positive
-        AlertKind.LOSS -> androidx.compose.material.icons.Icons.Outlined.WarningAmber to Negative
-        AlertKind.UNAVAILABLE -> androidx.compose.material.icons.Icons.Outlined.Block to Warning
-        else -> androidx.compose.material.icons.Icons.Outlined.Update to Warning
-    }
-    SCard(onClick = onClick, padding = 12.dp) {
-        Row(verticalAlignment = Alignment.Top) {
-            Box(Modifier.size(36.dp).clip(CircleShape).background(color.copy(alpha = 0.14f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = color, modifier = Modifier.size(18.dp))
+fun OppMiniCard(o: Opportunity, onClick: () -> Unit) {
+    Column(Modifier.width(210.dp).clip(RoundedCornerShape(22.dp)).background(Card).clickable(onClick = onClick).padding(12.dp)) {
+        Box {
+            Thumb(o.item.imageUrl, 186.dp)
+            Box(Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(10.dp)).background(Navy.copy(alpha = 0.85f)).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                Text("${o.grade} • ${o.score}", color = scoreColor(o.score), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Text(a.title, style = MaterialTheme.typography.titleSmall, fontWeight = if (a.read) FontWeight.Medium else FontWeight.Bold)
-                Text(a.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                Text(Dates.formatDateTime(a.at), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (!a.read) Box(Modifier.padding(top = 4.dp).size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
         }
+        Gap(8.dp)
+        Text(o.item.title, color = Ink, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.height(36.dp))
+        Text("Bechein: ${money(o.price)}", color = Gold2, style = MaterialTheme.typography.titleSmall)
+        Text("Profit ${money(o.profit)} • ${o.item.storeName}", color = if (o.profit > 0) Green else Red, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+    }
+}
+
+/** First run: business name, WhatsApp number, target. */
+@Composable
+fun WelcomeScreen(done: () -> Unit) {
+    val app = LocalApp.current
+    val ctx = LocalContext.current
+    val s = app.settings.current
+    var name by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var city by remember { mutableStateOf(s.city) }
+    var usd by remember { mutableStateOf(s.targetUsd.toString()) }
+    Column(Modifier.fillMaxSize().background(Navy).statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Hero {
+            Box(Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(GoldBrush), contentAlignment = Alignment.Center) {
+                Text("M", color = Color(0xFF1A1200), style = MaterialTheme.typography.headlineMedium)
+            }
+            Gap(12.dp)
+            Text("Marketplace 360", color = Ink, style = MaterialTheme.typography.headlineMedium)
+            Text("Hunt → Price → Create → Sell", color = Gold2, style = MaterialTheme.typography.titleSmall)
+            Gap(8.dp)
+            Text("Trending products dhoondo, bina stock khareede apne Mini Store mein lagao, aur WhatsApp + Marketplace par premium posters aur video ke sath becho.",
+                color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+        listOf(
+            Icons.Outlined.TravelExplore to "Hunt — Google Trends, Google search, FB Ads aur supplier database se products",
+            Icons.Outlined.Calculate to "Price Lab — har store se comparison, asal profit, \$ target ka hisab",
+            Icons.Outlined.Movie to "Studio — WhatsApp Status poster aur video ad, ek tap",
+            Icons.Outlined.Storefront to "Mini Store — yahin se WhatsApp aur FB Marketplace par post"
+        ).forEach { (ic, t) ->
+            Row(verticalAlignment = Alignment.CenterVertically) { Icon(ic, null, tint = Gold); WGap(10.dp); Text(t, color = Ink, style = MaterialTheme.typography.bodySmall) }
+        }
+        Field(name, { name = it }, "Business / store ka naam", hint = "Posters aur store par yehi naam aayega")
+        Field(phone, { phone = it }, "WhatsApp number", keyboard = androidx.compose.ui.text.input.KeyboardType.Phone)
+        Field(city, { city = it }, "Sheher")
+        Field(usd, { usd = it.filter { c -> c.isDigit() } }, "Mahana profit target (USD)", keyboard = androidx.compose.ui.text.input.KeyboardType.Number)
+        GoldButton("Shuru karein", Modifier.fillMaxWidth(), Icons.Outlined.RocketLaunch) {
+            if (name.isBlank()) { ctx.toast("Business ka naam likhein"); return@GoldButton }
+            app.settings.update { it.copy(onboarded = true, businessName = name.trim(), phone = phone.trim(), city = city.trim(), targetUsd = usd.toIntOrNull() ?: 700) }
+            done()
+        }
+        Text("Prepared by Tayyab Shoukat", color = Muted, style = MaterialTheme.typography.labelSmall)
     }
 }

@@ -4,126 +4,94 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.json.JSONObject
 
+/** All business settings. Money in paisa, percentages in basis points (100 bp = 1%). */
 data class AppSettings(
-    val theme: String = "royal_blue",
     val onboarded: Boolean = false,
-    val businessName: String = "Marketplace 360",
+    val businessName: String = "Tayyab Store",
     val phone: String = "",
     val city: String = "Islamabad",
-    val deliveryText: String = "Poore Pakistan mein delivery",
-    // Pricing defaults (paisa / basis points)
-    val deliveryCost: Long = 35_000,      // Rs 350
-    val packaging: Long = 5_000,          // Rs 50
-    val codFeeBp: Long = 400,             // 4% courier COD charges
-    val targetMarginBp: Long = 1_200,     // 12% profit on sale price
-    val minProfit: Long = 50_000,         // Rs 500
-    val returnRiskBp: Long = 1_000,       // 10% chance of return
-    val roundStep: Long = 10_000,         // round to Rs 100
-    val end99: Boolean = true,            // 24,999 style endings
-    // Price watch
-    val watchHours: Int = 12,
-    val alertThresholdBp: Long = 100,     // notify on >= 1% change
-    val staleDays: Int = 14,
-    // Catalogue
-    val catalogueTitle: String = "Product Catalogue",
-    val catalogueFooter: String = "Cash on Delivery • Order ke liye WhatsApp karein",
-    val watermark: String = "",
-    val listingLanguage: String = "UR",
-    /** App text language: EN or UR (Roman Urdu) */
-    val uiLanguage: String = "EN",
-    /** Monthly profit goal (paisa) */
-    val monthlyTarget: Long = 10_000_000,
-    val posterBadge: String = "Mega Sale",
-    // Competitor intelligence
-    val rivalHours: Int = 6,
+    val deliveryText: String = "Poore Pakistan mein Cash on Delivery",
+    // Goal
+    val targetUsd: Int = 700,
+    val usdRate: Long = 280,            // PKR per USD (edit in Settings)
+    val workDays: Int = 26,
+    // Costs per order
+    val deliveryCost: Long = 30_000,    // Rs 300
+    val packaging: Long = 5_000,        // Rs 50
+    val codFeeBp: Long = 400,           // 4%
+    val returnRiskBp: Long = 1_000,     // 10% of COD parcels come back
+    val minProfit: Long = 80_000,       // Rs 800
+    val targetMarginBp: Long = 1_200,   // 12%
+    val undercut: Long = 20_000,        // Rs 200 below the cheapest competitor
+    val roundTo: Long = 10_000,         // Rs 100
+    // Hunting
+    val maxItemPrice: Long = 15_000_000, // Rs 150,000 — above this COD risk is too high
+    val minItemPrice: Long = 150_000,    // Rs 1,500
+    val seeds: String = "air fryer, heater, geyser, blender, iron, kettle, vacuum cleaner, LED TV, microwave, water dispenser",
+    val syncHours: Int = 6,
     val posterTemplate: String = "midnight_gold",
-    val undercutStep: Long = 50_000        // Rs 500 below the cheapest competitor
-)
+    val language: String = "UR"         // listing text: UR (Roman Urdu) / EN
+) {
+    val targetPkrPaisa: Long get() = targetUsd.toLong() * usdRate * 100
+    val seedList: List<String> get() = seeds.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+}
 
 class SettingsStore(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("market_settings", Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext.getSharedPreferences("m360_settings", Context.MODE_PRIVATE)
     private val _state = MutableStateFlow(load())
     val state: StateFlow<AppSettings> = _state.asStateFlow()
     val current: AppSettings get() = _state.value
 
     private fun load(): AppSettings {
-        val d = AppSettings()
-        return AppSettings(
-            theme = prefs.getString("theme", d.theme) ?: d.theme,
-            onboarded = prefs.getBoolean("onboarded", d.onboarded),
-            businessName = prefs.getString("businessName", d.businessName) ?: d.businessName,
-            phone = prefs.getString("phone", d.phone) ?: d.phone,
-            city = prefs.getString("city", d.city) ?: d.city,
-            deliveryText = prefs.getString("deliveryText", d.deliveryText) ?: d.deliveryText,
-            deliveryCost = prefs.getLong("deliveryCost", d.deliveryCost),
-            packaging = prefs.getLong("packaging", d.packaging),
-            codFeeBp = prefs.getLong("codFeeBp", d.codFeeBp),
-            targetMarginBp = prefs.getLong("targetMarginBp", d.targetMarginBp),
-            minProfit = prefs.getLong("minProfit", d.minProfit),
-            returnRiskBp = prefs.getLong("returnRiskBp", d.returnRiskBp),
-            roundStep = prefs.getLong("roundStep", d.roundStep),
-            end99 = prefs.getBoolean("end99", d.end99),
-            watchHours = prefs.getInt("watchHours", d.watchHours),
-            alertThresholdBp = prefs.getLong("alertThresholdBp", d.alertThresholdBp),
-            staleDays = prefs.getInt("staleDays", d.staleDays),
-            catalogueTitle = prefs.getString("catalogueTitle", d.catalogueTitle) ?: d.catalogueTitle,
-            catalogueFooter = prefs.getString("catalogueFooter", d.catalogueFooter) ?: d.catalogueFooter,
-            watermark = prefs.getString("watermark", d.watermark) ?: d.watermark,
-            listingLanguage = prefs.getString("listingLanguage", d.listingLanguage) ?: d.listingLanguage,
-            uiLanguage = prefs.getString("uiLanguage", d.uiLanguage) ?: d.uiLanguage,
-            monthlyTarget = prefs.getLong("monthlyTarget", d.monthlyTarget),
-            posterBadge = prefs.getString("posterBadge", d.posterBadge) ?: d.posterBadge,
-            rivalHours = prefs.getInt("rivalHours", d.rivalHours),
-            posterTemplate = prefs.getString("posterTemplate", d.posterTemplate) ?: d.posterTemplate,
-            undercutStep = prefs.getLong("undercutStep", d.undercutStep)
-        )
+        val raw = prefs.getString("json", null) ?: return AppSettings()
+        return runCatching {
+            val o = JSONObject(raw); val d = AppSettings()
+            AppSettings(
+                onboarded = o.optBoolean("onboarded", d.onboarded),
+                businessName = o.optString("businessName", d.businessName),
+                phone = o.optString("phone", d.phone),
+                city = o.optString("city", d.city),
+                deliveryText = o.optString("deliveryText", d.deliveryText),
+                targetUsd = o.optInt("targetUsd", d.targetUsd),
+                usdRate = o.optLong("usdRate", d.usdRate),
+                workDays = o.optInt("workDays", d.workDays),
+                deliveryCost = o.optLong("deliveryCost", d.deliveryCost),
+                packaging = o.optLong("packaging", d.packaging),
+                codFeeBp = o.optLong("codFeeBp", d.codFeeBp),
+                returnRiskBp = o.optLong("returnRiskBp", d.returnRiskBp),
+                minProfit = o.optLong("minProfit", d.minProfit),
+                targetMarginBp = o.optLong("targetMarginBp", d.targetMarginBp),
+                undercut = o.optLong("undercut", d.undercut),
+                roundTo = o.optLong("roundTo", d.roundTo),
+                maxItemPrice = o.optLong("maxItemPrice", d.maxItemPrice),
+                minItemPrice = o.optLong("minItemPrice", d.minItemPrice),
+                seeds = o.optString("seeds", d.seeds),
+                syncHours = o.optInt("syncHours", d.syncHours),
+                posterTemplate = o.optString("posterTemplate", d.posterTemplate),
+                language = o.optString("language", d.language)
+            )
+        }.getOrElse { AppSettings() }
     }
 
     fun update(transform: (AppSettings) -> AppSettings) {
         val s = transform(_state.value)
-        prefs.edit()
-            .putString("theme", s.theme)
-            .putBoolean("onboarded", s.onboarded)
-            .putString("businessName", s.businessName)
-            .putString("phone", s.phone)
-            .putString("city", s.city)
-            .putString("deliveryText", s.deliveryText)
-            .putLong("deliveryCost", s.deliveryCost)
-            .putLong("packaging", s.packaging)
-            .putLong("codFeeBp", s.codFeeBp)
-            .putLong("targetMarginBp", s.targetMarginBp)
-            .putLong("minProfit", s.minProfit)
-            .putLong("returnRiskBp", s.returnRiskBp)
-            .putLong("roundStep", s.roundStep)
-            .putBoolean("end99", s.end99)
-            .putInt("watchHours", s.watchHours)
-            .putLong("alertThresholdBp", s.alertThresholdBp)
-            .putInt("staleDays", s.staleDays)
-            .putString("catalogueTitle", s.catalogueTitle)
-            .putString("catalogueFooter", s.catalogueFooter)
-            .putString("watermark", s.watermark)
-            .putString("listingLanguage", s.listingLanguage)
-            .putString("uiLanguage", s.uiLanguage)
-            .putLong("monthlyTarget", s.monthlyTarget)
-            .putString("posterBadge", s.posterBadge)
-            .putInt("rivalHours", s.rivalHours)
-            .putString("posterTemplate", s.posterTemplate)
-            .putLong("undercutStep", s.undercutStep)
-            .apply()
+        val o = JSONObject()
+            .put("onboarded", s.onboarded).put("businessName", s.businessName).put("phone", s.phone).put("city", s.city)
+            .put("deliveryText", s.deliveryText).put("targetUsd", s.targetUsd).put("usdRate", s.usdRate).put("workDays", s.workDays)
+            .put("deliveryCost", s.deliveryCost).put("packaging", s.packaging).put("codFeeBp", s.codFeeBp).put("returnRiskBp", s.returnRiskBp)
+            .put("minProfit", s.minProfit).put("targetMarginBp", s.targetMarginBp).put("undercut", s.undercut).put("roundTo", s.roundTo)
+            .put("maxItemPrice", s.maxItemPrice).put("minItemPrice", s.minItemPrice).put("seeds", s.seeds).put("syncHours", s.syncHours)
+            .put("posterTemplate", s.posterTemplate).put("language", s.language)
+        prefs.edit().putString("json", o.toString()).apply()
         _state.value = s
     }
 
-    /** Monotonic counters for SKU / order codes (never reused even after delete). */
     @Synchronized
     fun nextSeq(key: String): Long {
         val n = prefs.getLong(key, 0L) + 1
         prefs.edit().putLong(key, n).commit()
         return n
-    }
-
-    @Synchronized
-    fun ensureSeqAtLeast(key: String, value: Long) {
-        if (prefs.getLong(key, 0L) < value) prefs.edit().putLong(key, value).commit()
     }
 }

@@ -11,4 +11,9 @@ adb logcat -d -v time > out/logcat_full.txt
 grep -E "AndroidRuntime|FATAL|Process: com.tayyab|Caused by|at com.tayyab" out/logcat_full.txt | head -120 > out/crash.txt
 if [ -s out/pid.txt ] && ! grep -q "FATAL EXCEPTION" out/crash.txt; then echo "ALIVE" > out/STATUS.txt; else echo "CRASHED" > out/STATUS.txt; fi
 cat out/STATUS.txt out/crash.txt
-grep -q ALIVE out/STATUS.txt
+grep -q ALIVE out/STATUS.txt || exit 1
+./gradlew --no-daemon :app:connectedDebugAndroidTest > out/instrumented.txt 2>&1; R=$?
+adb logcat -d -s M360_TEST:I > out/m360_test.txt
+cp -r app/build/outputs/androidTest-results out/ 2>/dev/null || true
+tail -40 out/instrumented.txt
+exit $R

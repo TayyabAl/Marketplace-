@@ -1,7 +1,7 @@
 package com.tayyab.marketplace
 
-import com.tayyab.marketplace.intel.CatalogReader
-import com.tayyab.marketplace.intel.ModelCodes
+import com.tayyab.marketplace.engine.CatalogReader
+import com.tayyab.marketplace.engine.ModelCodes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

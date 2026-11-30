@@ -14,7 +14,15 @@ import android.graphics.Typeface
 import androidx.core.content.res.ResourcesCompat
 import com.tayyab.marketplace.R
 import com.tayyab.marketplace.core.Money
-import com.tayyab.marketplace.intel.PosterFormat
+
+object PosterFormat {
+    const val STATUS = "STATUS"      // WhatsApp / FB / Insta status 9:16
+    const val SQUARE = "SQUARE"      // Marketplace 1:1
+    const val PORTRAIT = "PORTRAIT"  // Feed 4:5
+    val all = listOf(STATUS, SQUARE, PORTRAIT)
+    fun label(f: String) = when (f) { STATUS -> "Status 9:16"; SQUARE -> "Marketplace 1:1"; else -> "Post 4:5" }
+    fun size(f: String): Pair<Int, Int> = when (f) { STATUS -> 1080 to 1920; SQUARE -> 1080 to 1080; else -> 1080 to 1350 }
+}
 
 /** A poster colour/style preset. */
 data class PosterTemplate(

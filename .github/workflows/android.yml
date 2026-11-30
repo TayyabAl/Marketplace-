@@ -75,6 +75,10 @@ jobs:
           } > notes.md
           gh release create "v1.0.${{ github.run_number }}" Marketplace360-v1.0.${{ github.run_number }}.apk \
             --title "Marketplace 360 v1.0.${{ github.run_number }}" --notes-file notes.md --latest
+          # keep only the newest release
+          for t in $(gh release list --limit 100 --json tagName --jq '.[].tagName'); do
+            if [ "$t" != "v1.0.${{ github.run_number }}" ]; then gh release delete "$t" --yes --cleanup-tag || true; fi
+          done
 
       - name: Push CI logs to ci-logs branch
         if: always()
