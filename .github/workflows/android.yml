@@ -1,0 +1,90 @@
+name: Marketplace 360 CI
+
+on:
+  push:
+    branches: [ main ]
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: marketplace-ci
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    env:
+      MARKET_BUILD: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Unit tests
+        run: |
+          chmod +x gradlew
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest 2>&1 | tee test.log
+
+      - name: Build APKs
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon --stacktrace :app:assembleDebug :app:assembleRelease 2>&1 | tee build.log
+
+      - name: Collect reports
+        if: always()
+        run: |
+          mkdir -p ci-out
+          cp *.log ci-out/ 2>/dev/null || true
+          grep -E "^e: |error:|FAILED|BUILD FAILED" ci-out/*.log > ci-out/errors.txt 2>/dev/null || true
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          total=fail=0; lines=[]
+          for f in glob.glob('app/build/test-results/testDebugUnitTest/*.xml'):
+              r=ET.parse(f).getroot()
+              total+=int(r.get('tests',0)); fail+=int(r.get('failures',0))+int(r.get('errors',0))
+              for tc in r.findall('testcase'):
+                  for x in list(tc.findall('failure'))+list(tc.findall('error')):
+                      lines.append(f"FAILED {tc.get('classname')}.{tc.get('name')}: {(x.get('message') or '')[:400]}")
+          open('ci-out/tests.txt','w').write(f"TOTAL {total} tests, {fail} failed\n"+"\n".join(lines))
+          PY
+          ls -la app/build/outputs/apk/*/ > ci-out/apks.txt 2>/dev/null || true
+
+      - name: Publish APK release
+        if: success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk Marketplace360-v1.0.${{ github.run_number }}.apk
+          {
+            echo "Marketplace 360 build ${{ github.run_number }} (commit ${GITHUB_SHA::7})"
+            echo
+            echo "Install: download **Marketplace360-v1.0.${{ github.run_number }}.apk** on your phone and open it."
+            echo "New builds install as an update over the old one (same signing key)."
+            echo
+            head -1 ci-out/tests.txt
+          } > notes.md
+          gh release create "v1.0.${{ github.run_number }}" Marketplace360-v1.0.${{ github.run_number }}.apk \
+            --title "Marketplace 360 v1.0.${{ github.run_number }}" --notes-file notes.md --latest
+
+      - name: Push CI logs to ci-logs branch
+        if: always()
+        run: |
+          cd ci-out
+          echo "${{ job.status }} commit=${GITHUB_SHA} run=${{ github.run_number }}" > STATUS.txt
+          git init -q
+          git checkout -q -b ci-logs
+          git config user.name "ci-bot"
+          git config user.email "ci-bot@users.noreply.github.com"
+          git add -A
+          git commit -qm "Marketplace 360 CI logs for run ${{ github.run_number }}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" ci-logs

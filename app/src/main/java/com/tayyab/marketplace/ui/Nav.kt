@@ -1,0 +1,238 @@
+package com.tayyab.marketplace.ui
+
+import android.net.Uri
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Explore
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.ShoppingBag
+import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.tayyab.marketplace.ui.screens.AboutScreen
+import com.tayyab.marketplace.ui.screens.AlertsScreen
+import com.tayyab.marketplace.ui.screens.HelpScreen
+import com.tayyab.marketplace.ui.screens.ImageEditorScreen
+import com.tayyab.marketplace.ui.screens.OnboardingScreen
+import com.tayyab.marketplace.ui.screens.SplashOverlay
+import com.tayyab.marketplace.ui.screens.BrowserScreen
+import com.tayyab.marketplace.ui.screens.CatalogueScreen
+import com.tayyab.marketplace.ui.screens.DealsScreen
+import com.tayyab.marketplace.ui.screens.OrderEditScreen
+import com.tayyab.marketplace.ui.screens.ProductEditScreen
+import com.tayyab.marketplace.ui.screens.ProductDetailScreen
+import com.tayyab.marketplace.ui.screens.ProductsScreen
+import com.tayyab.marketplace.ui.screens.RadarScreen
+import com.tayyab.marketplace.ui.screens.SettingsScreen
+import com.tayyab.marketplace.ui.screens.SitesScreen
+
+object Routes {
+    const val HOME = "home"
+    const val PRODUCTS = "products"
+    const val RADAR = "radar"
+    const val ORDERS = "orders"
+    const val MORE = "more"
+    const val ALERTS = "alerts"
+    const val SETTINGS = "settings"
+    const val SITES = "sites"
+    const val CATALOGUE = "catalogue"
+    const val HELP = "help"
+    const val GALLERY = "gallery"
+    const val PROFIT = "profit"
+    const val VIEWER = "viewer"
+    const val DISCOVER = "discover"
+    const val PRODUCTS_ALL = "products_all"
+    const val CATEGORIES = "categories"
+    const val BACKUP = "backup"
+    const val ACTIVITY = "activity"
+
+    /** New listing (pid = 0) or continue a draft. */
+    fun wizard(pid: Long = 0, url: String = "") = "wizard/$pid?url=${Uri.encode(url)}"
+    const val ABOUT = "about"
+    const val ONBOARD = "onboard"
+
+    /** Image studio: crop, rotate, AI background remover for one image of product [pid]. */
+    fun editor(pid: Long, img: String) = "editor/$pid?img=${Uri.encode(img)}"
+
+    fun product(id: Long) = "product/$id"
+    /** id = 0 → new product; url → fetch it; draft = 1 → use app.pendingDraft */
+    fun edit(id: Long = 0, url: String = "", draft: Boolean = false) = "edit/$id?url=${Uri.encode(url)}&draft=${if (draft) 1 else 0}"
+    /** mode: "import" (default), "image" (pick images for product pid) */
+    fun browser(url: String, mode: String = "import", pid: Long = 0) = "browser?url=${Uri.encode(url)}&mode=$mode&pid=$pid"
+    fun order(id: Long = 0, pid: Long = 0) = "order/$id?pid=$pid"
+    fun deals(siteId: Long, q: String = "") = "deals/$siteId?q=${Uri.encode(q)}"
+}
+
+private data class Tab(val route: String, val label: String, val icon: ImageVector)
+
+private val tabs = listOf(
+    Tab(Routes.HOME, "Home", Icons.Outlined.Home),
+    Tab(Routes.DISCOVER, "Discover", Icons.Outlined.Explore),
+    Tab(Routes.PRODUCTS, "Products", Icons.Outlined.Storefront),
+    Tab(Routes.ORDERS, "Sales", Icons.Outlined.ShoppingBag),
+    Tab(Routes.MORE, "Manage", Icons.Outlined.Menu)
+)
+
+@Composable
+fun AppRoot(sharedText: String?, openProduct: Long?, openSales: Boolean = false, onConsumed: () -> Unit) {
+    val nav = rememberNavController()
+    val entry by nav.currentBackStackEntryAsState()
+    val current = entry?.destination?.route
+    val app = LocalApp.current
+    val start = remember { if (app.settings.current.onboarded) Routes.HOME else Routes.ONBOARD }
+    var splash by rememberSaveable { mutableStateOf(true) }
+
+    LaunchedEffect(sharedText) {
+        val url = com.tayyab.marketplace.core.UrlValidator.extractFirstUrl(sharedText)
+        if (url != null) { nav.navigate(Routes.wizard(0, url)); onConsumed() }
+        else if (sharedText != null) onConsumed()
+    }
+    LaunchedEffect(openSales) {
+        if (openSales) { app.pendingSalesTab = 0; nav.switchTab(Routes.ORDERS); onConsumed() }
+    }
+    LaunchedEffect(openProduct) {
+        if (openProduct != null && openProduct > 0) { nav.navigate(Routes.product(openProduct)); onConsumed() }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (tabs.any { it.route == current }) {
+                Column {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
+                        tabs.forEach { t ->
+                            val sel = current == t.route
+                            NavigationBarItem(
+                                selected = sel,
+                                onClick = { nav.switchTab(t.route) },
+                                icon = { Icon(t.icon, contentDescription = t.label) },
+                                label = { Text(t.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal) },
+                                colors = NavigationBarItemDefaults.colors(
+                                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = Color.Transparent,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    ) { pad ->
+        NavHost(nav, startDestination = start, modifier = Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding())) {
+            composable(Routes.ONBOARD) {
+                OnboardingScreen {
+                    nav.navigate(Routes.HOME) { popUpTo(Routes.ONBOARD) { inclusive = true } }
+                }
+            }
+            composable(Routes.HELP) { HelpScreen(nav) }
+            composable(Routes.ABOUT) { AboutScreen(nav) }
+            composable(
+                "editor/{pid}?img={img}",
+                arguments = listOf(navArgument("pid") { type = NavType.LongType }, navArgument("img") { type = NavType.StringType; defaultValue = "" })
+            ) {
+                ImageEditorScreen(nav, it.arguments?.getLong("pid") ?: 0L, it.arguments?.getString("img").orEmpty())
+            }
+            composable(Routes.HOME) { com.tayyab.marketplace.ui.screens.DashboardScreen(nav) }
+            composable(Routes.DISCOVER) { com.tayyab.marketplace.ui.screens.DiscoverScreen(nav) }
+            composable(Routes.PRODUCTS) { com.tayyab.marketplace.ui.screens.ListingsScreen(nav) }
+            composable(Routes.PRODUCTS_ALL) { ProductsScreen(nav) }
+            composable(Routes.CATEGORIES) { com.tayyab.marketplace.ui.screens.CategoryManagerScreen(nav) }
+            composable(Routes.BACKUP) { com.tayyab.marketplace.ui.screens.BackupScreen(nav) }
+            composable(Routes.ACTIVITY) { com.tayyab.marketplace.ui.screens.ActivityScreen(nav) }
+            composable(Routes.PROFIT) { com.tayyab.marketplace.ui.screens.ProfitScreen(nav) }
+            composable(Routes.VIEWER) { com.tayyab.marketplace.ui.screens.ImageViewerScreen(nav) }
+            composable("wizard/{pid}?url={url}", arguments = listOf(navArgument("pid") { type = NavType.LongType }, navArgument("url") { type = NavType.StringType; defaultValue = "" })) {
+                com.tayyab.marketplace.ui.screens.ListingWizardScreen(nav, it.arguments?.getLong("pid") ?: 0L, it.arguments?.getString("url").orEmpty())
+            }
+            composable(Routes.RADAR) { RadarScreen(nav) }
+            composable(Routes.ORDERS) { com.tayyab.marketplace.ui.screens.SalesScreen(nav) }
+            composable(Routes.GALLERY) { com.tayyab.marketplace.ui.screens.GalleryScreen(nav) }
+            composable(Routes.MORE) { com.tayyab.marketplace.ui.screens.ManageScreen(nav) }
+            composable(Routes.ALERTS) { AlertsScreen(nav) }
+            composable(Routes.SETTINGS) { SettingsScreen(nav) }
+            composable(Routes.SITES) { SitesScreen(nav) }
+            composable(Routes.CATALOGUE) { CatalogueScreen(nav) }
+            composable("product/{id}", arguments = listOf(navArgument("id") { type = NavType.LongType })) {
+                ProductDetailScreen(nav, it.arguments?.getLong("id") ?: 0L)
+            }
+            composable(
+                "edit/{id}?url={url}&draft={draft}",
+                arguments = listOf(
+                    navArgument("id") { type = NavType.LongType },
+                    navArgument("url") { type = NavType.StringType; defaultValue = "" },
+                    navArgument("draft") { type = NavType.IntType; defaultValue = 0 }
+                )
+            ) {
+                ProductEditScreen(nav, it.arguments?.getLong("id") ?: 0L, it.arguments?.getString("url").orEmpty(), (it.arguments?.getInt("draft") ?: 0) == 1)
+            }
+            composable(
+                "browser?url={url}&mode={mode}&pid={pid}",
+                arguments = listOf(
+                    navArgument("url") { type = NavType.StringType; defaultValue = "https://www.google.com" },
+                    navArgument("mode") { type = NavType.StringType; defaultValue = "import" },
+                    navArgument("pid") { type = NavType.LongType; defaultValue = 0L }
+                )
+            ) {
+                BrowserScreen(nav, it.arguments?.getString("url").orEmpty(), it.arguments?.getString("mode") ?: "import", it.arguments?.getLong("pid") ?: 0L)
+            }
+            composable(
+                "order/{id}?pid={pid}",
+                arguments = listOf(navArgument("id") { type = NavType.LongType }, navArgument("pid") { type = NavType.LongType; defaultValue = 0L })
+            ) {
+                OrderEditScreen(nav, it.arguments?.getLong("id") ?: 0L, it.arguments?.getLong("pid") ?: 0L)
+            }
+            composable(
+                "deals/{siteId}?q={q}",
+                arguments = listOf(navArgument("siteId") { type = NavType.LongType }, navArgument("q") { type = NavType.StringType; defaultValue = "" })
+            ) {
+                DealsScreen(nav, it.arguments?.getLong("siteId") ?: 0L, it.arguments?.getString("q").orEmpty())
+            }
+        }
+    }
+    if (splash) SplashOverlay { splash = false }
+    }
+}
+
+fun NavHostController.switchTab(route: String) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
