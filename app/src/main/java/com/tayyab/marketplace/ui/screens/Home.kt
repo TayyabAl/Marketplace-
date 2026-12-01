@@ -123,7 +123,7 @@ fun HomeScreen(nav: NavHostController) {
         }
         item {
             if (busy != null) Glass { Text(busy.orEmpty(), color = Gold, style = MaterialTheme.typography.labelMedium); Gap(6.dp); LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold, trackColor = Card2) }
-            else GoldButton("Market scan (suppliers + Google trends)", Modifier.fillMaxWidth(), Icons.Outlined.Radar) { scan() }
+            else GoldButton("Market scan karo", Modifier.fillMaxWidth(), Icons.Outlined.Radar) { scan() }
         }
         // ---- tools ----
         item {

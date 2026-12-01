@@ -92,7 +92,7 @@ fun MyProductsScreen(nav: NavHostController) {
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GoldButton("Naya product dhoondo", Modifier.weight(1f), Icons.Outlined.TrendingUp) { nav.tab(Routes.TRENDS) }
+                    GoldButton("Naya product", Modifier.weight(1f), Icons.Outlined.TrendingUp) { nav.tab(Routes.TRENDS) }
                     GhostButton(if (busy) "…" else "Store card", icon = Icons.Outlined.Share, enabled = !busy && listings.isNotEmpty()) {
                         busy = true
                         scope.launch {

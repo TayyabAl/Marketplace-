@@ -65,7 +65,7 @@ fun TrendsScreen(nav: NavHostController, initialQ: String, showBack: Boolean = f
     Page("Trends", "Trend Library • Google Trends • Meta Ads", onBack = if (showBack) ({ nav.popBackStack(); Unit }) else null) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Card2).padding(4.dp)) {
-                listOf("lib" to "Library", "google" to "Google Trends", "meta" to "Meta Ads").forEach { (k, l) ->
+                listOf("lib" to "Library", "google" to "Google", "meta" to "Meta Ads").forEach { (k, l) ->
                     val sel = seg == k
                     Box(Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).background(if (sel) Card else Card2).then(if (sel) Modifier.border(1.dp, Brass, RoundedCornerShape(11.dp)) else Modifier)
                         .clickable { seg = k }.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
