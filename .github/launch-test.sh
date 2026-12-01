@@ -24,13 +24,25 @@ adb push prefs.xml /data/local/tmp/m360_settings.xml
 adb shell run-as $P mkdir -p shared_prefs
 adb shell run-as $P cp /data/local/tmp/m360_settings.xml shared_prefs/m360_settings.xml
 adb shell am force-stop $P
+# Redmi 9C screen: 720x1600 @ 320 dpi (360 dp wide)
+adb shell wm size 720x1600
+adb shell wm density 320
+sleep 3
 adb logcat -c
-adb shell am start -W -n $P/com.tayyab.marketplace.MainActivity
-sleep 15
+adb shell am start -W -n $P/com.tayyab.marketplace.MainActivity --ez autoScan true
+sleep 12
 adb exec-out screencap -p > out/home.png
-SIZE=$(adb shell wm size | grep -o '[0-9]*x[0-9]*' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
-Y=$((H - H / 22))
-adb shell input tap $((W * 3 / 8)) $Y; sleep 8; adb exec-out screencap -p > out/trends.png
+W=720; H=1600
+Y=$((H - 70))
+# let the real market scan run (suppliers + Google)
+sleep 170
+adb exec-out screencap -p > out/home_after_scan.png
+adb shell input swipe 360 1200 360 400 400; sleep 2
+adb exec-out screencap -p > out/home_scrolled.png
+adb shell input tap $((W * 3 / 8)) $Y; sleep 10; adb exec-out screencap -p > out/trends.png
+adb shell input tap 360 760; sleep 12; adb exec-out screencap -p > out/trend_detail.png
+adb shell input swipe 360 1300 360 300 400; sleep 2; adb exec-out screencap -p > out/trend_detail2.png
+adb shell input keyevent 4; sleep 3
 adb shell input tap $((W * 5 / 8)) $Y; sleep 6; adb exec-out screencap -p > out/products.png
 adb shell input tap $((W * 7 / 8)) $Y; sleep 6; adb exec-out screencap -p > out/orders.png
 adb shell input tap $((W / 8)) $Y; sleep 4

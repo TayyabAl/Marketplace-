@@ -32,7 +32,8 @@ data class AppSettings(
     val seeds: String = "air fryer, heater, geyser, blender, iron, kettle, vacuum cleaner, LED TV, microwave, water dispenser",
     val syncHours: Int = 6,
     val posterTemplate: String = "blue_gold",
-    val language: String = "UR"         // listing text: UR (Roman Urdu) / EN
+    val language: String = "UR",        // listing text: UR (Roman Urdu) / EN
+    val waBusiness: Boolean = true      // share to WhatsApp Business first
 ) {
     val targetPkrPaisa: Long get() = targetUsd.toLong() * usdRate * 100
     val seedList: List<String> get() = seeds.split(',').map { it.trim() }.filter { it.isNotEmpty() }
@@ -70,7 +71,8 @@ class SettingsStore(context: Context) {
                 seeds = o.optString("seeds", d.seeds),
                 syncHours = o.optInt("syncHours", d.syncHours),
                 posterTemplate = o.optString("posterTemplate", d.posterTemplate),
-                language = o.optString("language", d.language)
+                language = o.optString("language", d.language),
+                waBusiness = o.optBoolean("waBusiness", d.waBusiness)
             )
         }.getOrElse { AppSettings() }
     }
@@ -83,7 +85,7 @@ class SettingsStore(context: Context) {
             .put("deliveryCost", s.deliveryCost).put("packaging", s.packaging).put("codFeeBp", s.codFeeBp).put("returnRiskBp", s.returnRiskBp)
             .put("minProfit", s.minProfit).put("targetMarginBp", s.targetMarginBp).put("undercut", s.undercut).put("roundTo", s.roundTo)
             .put("maxItemPrice", s.maxItemPrice).put("minItemPrice", s.minItemPrice).put("seeds", s.seeds).put("syncHours", s.syncHours)
-            .put("posterTemplate", s.posterTemplate).put("language", s.language)
+            .put("posterTemplate", s.posterTemplate).put("language", s.language).put("waBusiness", s.waBusiness)
         prefs.edit().putString("json", o.toString()).apply()
         _state.value = s
     }

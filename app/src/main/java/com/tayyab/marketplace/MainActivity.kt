@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = androidx.activity.SystemBarStyle.light(android.graphics.Color.WHITE, android.graphics.Color.WHITE)
         )
         if (savedInstanceState == null) read(intent)
+        if (BuildConfig.DEBUG && intent?.getBooleanExtra("autoScan", false) == true) (application as MarketApp).debugAutoScan = true
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         val app = application as MarketApp

@@ -214,6 +214,8 @@ fun ProfileScreen(nav: NavHostController) {
             ChipRow(listOf(3, 6, 12, 24).map { it.toString() to "${it}h" }, s.syncHours.toString()) { h ->
                 app.settings.update { it.copy(syncHours = h.toInt()) }; SyncWorker.schedule(ctx, h.toInt(), true)
             }
+            Section("WhatsApp")
+            ChipRow(listOf("biz" to "WhatsApp Business", "normal" to "Normal WhatsApp"), if (s.waBusiness) "biz" else "normal") { v -> app.settings.update { it.copy(waBusiness = v == "biz") } }
             Section("Listing zubaan")
             ChipRow(listOf("UR" to "Roman Urdu", "EN" to "English"), s.language) { v -> app.settings.update { it.copy(language = v) } }
             GoldButton("Save", Modifier.fillMaxWidth()) {

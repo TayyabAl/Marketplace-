@@ -59,7 +59,12 @@ import java.io.File
 object Share {
     const val WA = "com.whatsapp"; const val WA_B = "com.whatsapp.w4b"; const val FB = "com.facebook.katana"; const val CANVA = "com.canva.editor"
     fun installed(ctx: Context, pkg: String) = ctx.packageManager.getLaunchIntentForPackage(pkg) != null
-    fun wa(ctx: Context) = if (installed(ctx, WA)) WA else if (installed(ctx, WA_B)) WA_B else null
+    /** WhatsApp Business first (setting), normal WhatsApp as fallback. */
+    fun wa(ctx: Context): String? {
+        val business = (ctx.applicationContext as? MarketApp)?.settings?.current?.waBusiness ?: true
+        val order = if (business) listOf(WA_B, WA) else listOf(WA, WA_B)
+        return order.firstOrNull { installed(ctx, it) }
+    }
 
     fun files(app: MarketApp, ctx: Context, files: List<File>, mime: String, pkg: String?, text: String?) {
         if (files.isEmpty()) { ctx.toast("Pehle file banayein"); return }

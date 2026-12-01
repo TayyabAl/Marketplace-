@@ -85,7 +85,7 @@ fun MyProductsScreen(nav: NavHostController) {
     var busy by remember { mutableStateOf(false) }
     val alertIds = events.filter { !it.read && it.listingId != null }.mapNotNull { it.listingId }.toSet()
     val shown = listings.filter { l ->
-        val live = Platforms.parse(l.platforms).isNotEmpty() || l.waPostedAt != null || l.fbPostedAt != null
+        val live = Platforms.parse(l.platforms).isNotEmpty()
         when (filter) { "design" -> nextAction(app, l) == "Images banao"; "notlive" -> !live; "live" -> live; "alert" -> l.id in alertIds; else -> true }
     }
     Page("My Products", "${listings.size} products • ${listings.count { Platforms.parse(it.platforms).isNotEmpty() }} live") { pad ->
@@ -308,7 +308,7 @@ private fun LivePanel(l: Listing) {
     fun file(fmt: String) = designFile(app, l, fmt).takeIf { it.exists() }
     Glass(padding = 10.dp) {
         Platforms.all.forEach { p ->
-            val on = live.containsKey(p) || (p == Platforms.WHATSAPP && l.waPostedAt != null) || (p == Platforms.MARKETPLACE && l.fbPostedAt != null)
+            val on = live.containsKey(p)
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(if (on) Green else Line))
                 WGap(10.dp)
@@ -349,6 +349,18 @@ private fun MarketplaceSteps(l: Listing) {
     val s by app.settings.state.collectAsState()
     var done by remember { mutableIntStateOf(0) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Card2).padding(10.dp)) {
+        GoldButton("Floating copy button + Marketplace kholo", Modifier.fillMaxWidth(), Icons.Outlined.TouchApp) {
+            if (!com.tayyab.marketplace.work.PublishBubbleService.canDraw(ctx)) {
+                ctx.toast("\"Display over other apps\" allow karein, phir dobara dabayein")
+                ctx.startActivity(com.tayyab.marketplace.work.PublishBubbleService.permissionIntent(ctx))
+            } else {
+                com.tayyab.marketplace.work.PublishBubbleService.start(ctx, listOf("Title" to l.title, "Price" to ((l.price ?: 0) / 100).toString(),
+                    "Description" to l.description.ifBlank { CopyWriter.description(l, s) }, "Category" to l.category, "Location" to s.city))
+                scope.launch { withContext(Dispatchers.IO) { marketplacePhotos(app, l) } }
+                ctx.openUrl("https://www.facebook.com/marketplace/create/item")
+            }
+        }
+        Text("Facebook ke upar ek golden button aayega — tap karein, har field ek tap mein copy. Photos gallery mein khud save ho jati hain.", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(vertical = 6.dp))
         listOf("Photos gallery mein", "Title copy", "Price copy", "Description copy", "Marketplace kholo").forEachIndexed { i, t ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
                 when (i) {

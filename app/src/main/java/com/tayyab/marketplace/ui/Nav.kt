@@ -116,15 +116,17 @@ fun AppRoot(deepLink: String?, consumed: () -> Unit) {
 private fun BottomBar(current: String?, onTab: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Navy2)) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(BrassSoft))
-        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 6.dp), horizontalArrangement = Arrangement.SpaceAround) {
+        Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 6.dp, vertical = 4.dp), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
             tabs.forEach { t ->
                 val sel = t.route == current
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable { onTab(t.route) }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Box(Modifier.clip(RoundedCornerShape(12.dp)).background(if (sel) Card2 else Navy2).padding(horizontal = 18.dp, vertical = 4.dp)) {
-                        Icon(t.icon, t.label, tint = if (sel) Gold else Muted)
+                Column(Modifier.weight(1f).height(60.dp).clip(RoundedCornerShape(16.dp)).clickable { onTab(t.route) },
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    Box(Modifier.size(width = 56.dp, height = 30.dp).clip(RoundedCornerShape(15.dp)).background(if (sel) Card2 else Navy2), contentAlignment = Alignment.Center) {
+                        Icon(t.icon, t.label, tint = if (sel) Gold else Muted, modifier = Modifier.size(22.dp))
                     }
-                    Text(t.label, style = MaterialTheme.typography.labelSmall, color = if (sel) Gold else Muted, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium)
-                    if (sel) Box(Modifier.padding(top = 2.dp).size(width = 18.dp, height = 2.dp).clip(RoundedCornerShape(1.dp)).background(Brass))
+                    Text(t.label, style = MaterialTheme.typography.labelSmall, color = if (sel) Gold else Muted, fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(top = 2.dp))
+                    Box(Modifier.padding(top = 2.dp).size(width = 18.dp, height = 2.dp).clip(RoundedCornerShape(1.dp)).background(if (sel) Brass else Navy2))
                 }
             }
         }

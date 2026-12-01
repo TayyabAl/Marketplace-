@@ -345,8 +345,13 @@ class Repo(val db: AppDb, val settings: SettingsStore, private val notify: (List
         val map = Platforms.parse(l.platforms).toMutableMap()
         if (live) map[platform] = System.currentTimeMillis() to url else map.remove(platform)
         db.listings().setPlatforms(id, Platforms.format(map), System.currentTimeMillis())
-        if (platform == Platforms.WHATSAPP && live) db.listings().update(db.listings().get(id)!!.copy(waPostedAt = System.currentTimeMillis()))
-        if (platform == Platforms.MARKETPLACE && live) db.listings().update(db.listings().get(id)!!.copy(fbPostedAt = System.currentTimeMillis()))
+        val now = System.currentTimeMillis()
+        val cur = db.listings().get(id) ?: return
+        when (platform) {
+            Platforms.WHATSAPP -> db.listings().update(cur.copy(waPostedAt = if (live) now else null))
+            Platforms.MARKETPLACE -> db.listings().update(cur.copy(fbPostedAt = if (live) now else null))
+        }
+        if (map.isEmpty()) db.listings().update((db.listings().get(id) ?: return).copy(status = ListingStatus.DRAFT))
     }
 
     /** Images + short feature lines from a supplier product page (Shopify JSON or page metadata). */

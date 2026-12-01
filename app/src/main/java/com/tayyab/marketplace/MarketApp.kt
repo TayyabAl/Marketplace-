@@ -22,6 +22,9 @@ class MarketApp : Application() {
     lateinit var posters: PosterRenderer private set
     lateinit var video: VideoMaker private set
 
+    /** Debug builds only: start a market scan on launch (used by the CI screenshot test). */
+    @Volatile var debugAutoScan = false
+
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     override fun onCreate() {
