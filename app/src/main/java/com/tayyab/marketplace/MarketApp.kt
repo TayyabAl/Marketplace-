@@ -32,6 +32,7 @@ class MarketApp : Application() {
         db = AppDb.build(this)
         settings = SettingsStore(this)
         repo = Repo(db, settings) { events -> Notifier.store(this, events) }
+        repo.webFallback = { url -> com.tayyab.marketplace.core.net.WebFetcher.text(this, url) }
         images = ImageTools(this)
         posters = PosterRenderer(this)
         video = VideoMaker(this)

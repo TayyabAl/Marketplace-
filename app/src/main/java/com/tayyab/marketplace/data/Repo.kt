@@ -54,6 +54,21 @@ data class GoalStats(
 
 class Repo(val db: AppDb, val settings: SettingsStore, private val notify: (List<Event>) -> Unit) {
 
+    /** Browser-engine fallback (set by the app) for phones where the HTTP client cannot connect. */
+    @Volatile var webFallback: (suspend (String) -> String?)? = null
+
+    /** Normal HTTP first; on a connection problem, try the same URL through the browser engine. */
+    fun robustJson(url: String): FetchResult {
+        val r = HttpClient.fetchJson(url)
+        if (r is FetchResult.Failure && r.kind in setOf(com.tayyab.marketplace.core.net.FailureKind.OFFLINE, com.tayyab.marketplace.core.net.FailureKind.TIMEOUT, com.tayyab.marketplace.core.net.FailureKind.OTHER)) {
+            val fb = webFallback ?: return r
+            val txt = runCatching { kotlinx.coroutines.runBlocking { fb(url) } }.getOrNull()?.trim()
+            if (txt != null && (txt.startsWith("{") || txt.startsWith("["))) return FetchResult.Success(txt, url)
+            return r.copy(message = r.message + " (browser se bhi nahi khula — internet / app ki data permission check karein)")
+        }
+        return r
+    }
+
     // ---------------- flows ----------------
     fun stores() = db.stores().observe()
     fun store(id: Long) = db.stores().observe(id)
@@ -97,7 +112,7 @@ class Repo(val db: AppDb, val settings: SettingsStore, private val notify: (List
         db.stores().all().filter { it.enabled && it.platform != Platform.MANUAL }.map { st -> progress(st.name); sync(st) { p, n -> progress("${st.name}: page $p • $n products") } }
 
     suspend fun sync(store: Store, progress: (Int, Int) -> Unit = { _, _ -> }): SyncReport = withContext(Dispatchers.IO) {
-        val res = CatalogReader.read(store.homeUrl, store.platform, progress = progress)
+        val res = CatalogReader.read(store.homeUrl, store.platform, progress = progress, fetch = { robustJson(it) })
         if (res is CatalogResult.Error) {
             db.stores().update(store.copy(lastError = res.message.take(300)))
             return@withContext SyncReport(store, false, res.message)

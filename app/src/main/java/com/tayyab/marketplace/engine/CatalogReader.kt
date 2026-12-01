@@ -44,16 +44,17 @@ object CatalogReader {
     }
 
     /** [progress] is called with (page, itemsSoFar). */
-    fun read(homeUrl: String, platform: String, maxPages: Int = 40, progress: (Int, Int) -> Unit = { _, _ -> }): CatalogResult {
+    fun read(homeUrl: String, platform: String, maxPages: Int = 40, progress: (Int, Int) -> Unit = { _, _ -> },
+             fetch: (String) -> FetchResult = { HttpClient.fetchJson(it) }): CatalogResult {
         val base = baseOf(homeUrl)
         return when (platform) {
-            Platform.SHOPIFY -> readShopify(base, maxPages, progress)
-            Platform.WOO -> readWoo(base, maxPages, progress)
+            Platform.SHOPIFY -> readShopify(base, maxPages, progress, fetch)
+            Platform.WOO -> readWoo(base, maxPages, progress, fetch)
             Platform.MANUAL -> CatalogResult.Error("Is store ki website automatic nahi parhi jati — Ad Spy aur browser se products add karein.")
             else -> {
-                val s = readShopify(base, maxPages, progress)
+                val s = readShopify(base, maxPages, progress, fetch)
                 if (s is CatalogResult.Ok && s.items.isNotEmpty()) return s
-                val w = readWoo(base, maxPages, progress)
+                val w = readWoo(base, maxPages, progress, fetch)
                 if (w is CatalogResult.Ok && w.items.isNotEmpty()) return w
                 CatalogResult.Error(
                     "Is website ka public catalogue nahi mila (na Shopify, na WooCommerce). " +
@@ -64,11 +65,11 @@ object CatalogReader {
         }
     }
 
-    fun readShopify(base: String, maxPages: Int, progress: (Int, Int) -> Unit): CatalogResult {
+    fun readShopify(base: String, maxPages: Int, progress: (Int, Int) -> Unit, fetch: (String) -> FetchResult = { HttpClient.fetchJson(it) }): CatalogResult {
         val all = LinkedHashMap<String, CatalogItem>()
         var partial = false
         for (page in 1..maxPages) {
-            when (val r = HttpClient.fetchJson("$base/products.json?limit=250&page=$page")) {
+            when (val r = fetch("$base/products.json?limit=250&page=$page")) {
                 is FetchResult.Failure -> {
                     if (page == 1) return CatalogResult.Error(r.message)
                     partial = true; break
@@ -128,15 +129,15 @@ object CatalogReader {
         return out
     }
 
-    fun readWoo(base: String, maxPages: Int, progress: (Int, Int) -> Unit): CatalogResult {
+    fun readWoo(base: String, maxPages: Int, progress: (Int, Int) -> Unit, fetch: (String) -> FetchResult = { HttpClient.fetchJson(it) }): CatalogResult {
         val all = LinkedHashMap<String, CatalogItem>()
         var partial = false
         var endpoint = "$base/wp-json/wc/store/v1/products"
         for (page in 1..maxPages) {
-            var r = HttpClient.fetchJson("$endpoint?per_page=100&page=$page")
+            var r = fetch("$endpoint?per_page=100&page=$page")
             if (page == 1 && r is FetchResult.Failure) {
                 endpoint = "$base/wp-json/wc/store/products"
-                r = HttpClient.fetchJson("$endpoint?per_page=100&page=$page")
+                r = fetch("$endpoint?per_page=100&page=$page")
             }
             when (r) {
                 is FetchResult.Failure -> { if (page == 1) return CatalogResult.Error(r.message); partial = true; break }

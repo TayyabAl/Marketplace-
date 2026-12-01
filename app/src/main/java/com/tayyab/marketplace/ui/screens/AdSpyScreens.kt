@@ -98,14 +98,25 @@ private suspend fun WebView.eval(js: String): String? = suspendCancellableCorout
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun AdSpyScreen(nav: NavHostController, query: String, country: String, storeId: Long) {
+    Page("Meta Ads: $query", "Ad Library • $country • active ads", onBack = { nav.popBackStack() },
+        actions = { IconButton(onClick = { nav.navigate(Routes.ADS) }) { Icon(Icons.Outlined.Collections, "Saved", tint = Gold) } }) { pad ->
+        AdLibraryPanel(query, country, storeId, Modifier.fillMaxSize().padding(pad))
+    }
+}
+
+/** The real Meta Ad Library page inside the app + capture / auto-scan bar. */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+fun AdLibraryPanel(query: String, country: String, storeId: Long, modifier: Modifier) {
     val app = LocalApp.current
     val scope = rememberCoroutineScope()
     var web by remember { mutableStateOf<WebView?>(null) }
     var progress by remember { mutableIntStateOf(0) }
-    var status by remember { mutableStateOf<String?>("Page load hone dein. Zarurat ho to Facebook login karein (sirf pehli dafa).") }
+    var status by remember { mutableStateOf<String?>("Ads load ho rahe hain… pehli dafa Facebook login maang sakta hai.") }
     var busy by remember { mutableStateOf(false) }
     BackHandler(enabled = web?.canGoBack() == true) { web?.goBack() }
     DisposableEffect(Unit) { onDispose { web?.destroy() } }
+    LaunchedEffect(query, country) { if (query.isNotBlank()) web?.loadUrl(AdLibrary.keywordUrl(query, country)) }
 
     suspend fun capture(): Int {
         val w = web ?: return -1
@@ -114,46 +125,43 @@ fun AdSpyScreen(nav: NavHostController, query: String, country: String, storeId:
         return app.repo.saveAds(query, storeId.takeIf { it > 0 }, list)
     }
 
-    Page("Meta Ads: $query", "Ad Library • $country • active ads", onBack = { nav.popBackStack() },
-        actions = { IconButton(onClick = { nav.navigate(Routes.ADS) }) { Icon(Icons.Outlined.Collections, "Saved", tint = Gold) } }) { pad ->
-        Column(Modifier.fillMaxSize().padding(pad)) {
-            if (progress in 1..99) LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth(), color = Gold, trackColor = Line)
-            AndroidView(factory = { c ->
-                CookieManager.getInstance().setAcceptCookie(true)
-                WebView(c).apply {
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    settings.javaScriptEnabled = true; settings.domStorageEnabled = true
-                    settings.loadWithOverviewMode = true; settings.useWideViewPort = true
-                    webChromeClient = object : WebChromeClient() { override fun onProgressChanged(v: WebView?, p: Int) { progress = p } }
-                    webViewClient = WebViewClient()
-                    loadUrl(AdLibrary.keywordUrl(query, country))
-                    web = this
-                }
-            }, modifier = Modifier.weight(1f).fillMaxWidth())
-            Column(Modifier.fillMaxWidth().background(Navy2).navigationBarsPadding().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                status?.let { Text(it, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2) }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    GhostButton("Capture", Modifier.weight(1f), Icons.Outlined.CenterFocusStrong, enabled = !busy) {
-                        busy = true
-                        scope.launch {
-                            val n = capture()
-                            status = when { n < 0 -> "Ads nahi mile — page load hone dein phir dobara."; n == 0 -> "Ye ads pehle se save hain."; else -> "$n naye ads save ✓" }
-                            busy = false
-                        }
+    Column(modifier) {
+        if (progress in 1..99) LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth(), color = Gold, trackColor = Line)
+        AndroidView(factory = { c ->
+            CookieManager.getInstance().setAcceptCookie(true)
+            WebView(c).apply {
+                CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+                settings.loadWithOverviewMode = true; settings.useWideViewPort = true
+                webChromeClient = object : WebChromeClient() { override fun onProgressChanged(v: WebView?, p: Int) { progress = p } }
+                webViewClient = WebViewClient()
+                loadUrl(AdLibrary.keywordUrl(query.ifBlank { "air fryer" }, country))
+                web = this
+            }
+        }, modifier = Modifier.weight(1f).fillMaxWidth())
+        Column(Modifier.fillMaxWidth().background(Navy2).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            status?.let { Text(it, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                GhostButton("Save ads", Modifier.weight(1f), Icons.Outlined.CenterFocusStrong, enabled = !busy) {
+                    busy = true
+                    scope.launch {
+                        val n = capture()
+                        status = when { n < 0 -> "Ads nahi mile — page load hone dein phir dobara."; n == 0 -> "Ye ads pehle se save hain."; else -> "$n naye ads save ✓ (din ke hisab se winners)" }
+                        busy = false
                     }
-                    GoldButton(if (busy) "Chal raha hai…" else "Auto scan", Modifier.weight(1f), Icons.Outlined.AutoAwesome, enabled = !busy) {
-                        busy = true
-                        scope.launch {
-                            var total = 0
-                            for (r in 1..8) {
-                                status = "Scroll + capture $r/8…"
-                                val n = capture(); if (n > 0) total += n
-                                web?.eval("window.scrollBy(0, window.innerHeight*1.6); 1;")
-                                delay(1800)
-                            }
-                            status = "Mukammal: $total naye ads. Saved ads mein din ke hisab se dekhein."
-                            busy = false
+                }
+                GoldButton(if (busy) "Chal raha hai…" else "Auto scan", Modifier.weight(1f), Icons.Outlined.AutoAwesome, enabled = !busy) {
+                    busy = true
+                    scope.launch {
+                        var total = 0
+                        for (r in 1..8) {
+                            status = "Scroll + save $r/8…"
+                            val n = capture(); if (n > 0) total += n
+                            web?.eval("window.scrollBy(0, window.innerHeight*1.6); 1;")
+                            delay(1800)
                         }
+                        status = "Mukammal: $total naye ads save. \"Winners\" mein dekhein."
+                        busy = false
                     }
                 }
             }

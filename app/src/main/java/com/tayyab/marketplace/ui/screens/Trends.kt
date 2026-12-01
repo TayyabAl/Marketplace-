@@ -153,64 +153,33 @@ fun TrendCard(g: TrendGroup, onClick: () -> Unit) {
     }
 }
 
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
 private fun GoogleTab(nav: NavHostController) {
     val app = LocalApp.current
-    val scope = rememberCoroutineScope()
     val s by app.settings.state.collectAsState()
     val signals by app.repo.signals().collectAsState(initial = emptyList())
-    var kw by rememberSaveable { mutableStateOf(s.seedList.firstOrNull().orEmpty()) }
+    var kw by rememberSaveable { mutableStateOf(s.seedList.firstOrNull() ?: "air fryer") }
+    var query by rememberSaveable { mutableStateOf(kw) }
     var geo by rememberSaveable { mutableStateOf("PK") }
     var range by rememberSaveable { mutableStateOf("today 12-m") }
-    var busy by remember { mutableStateOf(false) }
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Hero {
-                Text("Google Trends — app ke andar", color = Ink, style = MaterialTheme.typography.titleMedium)
-                Text("Dekhein ke log kab is product ko sab se zyada dhoondte hain — graph mein high / low mahine nazar aayenge.", color = Muted, style = MaterialTheme.typography.labelSmall)
-                Gap(10.dp)
-                Field(kw, { kw = it }, "Product keyword (air fryer, room heater…)")
-                Gap(8.dp)
-                ChipRow(REGIONS, geo) { geo = it }
-                Gap(6.dp)
-                ChipRow(RANGES, range) { range = it }
-                Gap(10.dp)
-                GoldButton("Google Trends dekho", Modifier.fillMaxWidth(), Icons.Outlined.QueryStats) { if (kw.isNotBlank()) nav.navigate(Routes.googleTrends(kw.trim(), geo, range)) }
+    val ideas = (signals.filter { it.source != SignalSource.GOOGLE_TRENDS || it.score >= 70 }.sortedByDescending { it.score }.map { it.keyword } + s.seedList).distinct().take(15)
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SearchBar(kw, { kw = it }, "Keyword: air fryer, heater…") { query = kw.trim() }
+            ChipRow(REGIONS, geo) { geo = it }
+            ChipRow(RANGES, range) { range = it }
+            if (ideas.isNotEmpty()) Row(Modifier.horizontalScrollSafe(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Ideas:", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.align(Alignment.CenterVertically))
+                ideas.forEach { k -> Box(Modifier.clip(RoundedCornerShape(50)).background(Card2).clickable { kw = k; query = k }.padding(horizontal = 10.dp, vertical = 5.dp)) { Text(k, color = Gold, style = MaterialTheme.typography.labelSmall) } }
             }
         }
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Section("Abhi kya trend kar raha hai")
-                Spacer(Modifier.weight(1f))
-                if (busy) CircularProgressIndicator(Modifier.size(22.dp), color = Gold, strokeWidth = 2.dp)
-                else TextButton(onClick = { busy = true; scope.launch { app.repo.refreshTrends(); busy = false } }) { Text("Refresh", color = Gold) }
-            }
+        Gap(6.dp)
+        LiveWeb(TrendLibrary.googleTrendsUrl(query, geo, range), Modifier.weight(1f).fillMaxWidth())
+        Row(Modifier.fillMaxWidth().background(Navy2).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            GhostButton("Library mein dhoondo", Modifier.weight(1f), Icons.Outlined.TravelExplore) { nav.navigate(Routes.trends(query)) }
+            GhostButton("Is ke Meta ads", Modifier.weight(1f), Icons.Outlined.Campaign) { nav.navigate(Routes.adSpy(query)) }
         }
-        val groups = listOf(SignalSource.GOOGLE_SEARCH to "Google par log kya dhoond rahe (buying intent)", SignalSource.SEASON to "Is mausam mein bikne wale", SignalSource.GOOGLE_TRENDS to "Pakistan trending now (Google)")
-        groups.forEach { (src, title) ->
-            val list = signals.filter { it.source == src }.sortedByDescending { it.score }.take(if (src == SignalSource.GOOGLE_TRENDS) 15 else 12)
-            if (list.isNotEmpty()) {
-                item { Text(title, color = Gold2, style = MaterialTheme.typography.titleSmall) }
-                items(list, key = { it.id }) { sg ->
-                    Glass(padding = 12.dp) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(sg.keyword, color = Ink, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (sg.detail.isNotBlank()) Text(sg.detail, color = Muted, style = MaterialTheme.typography.labelSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            }
-                            ScoreRing(sg.score, 42.dp)
-                        }
-                        Gap(8.dp)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GhostButton("Graph", Modifier.weight(1f), Icons.Outlined.QueryStats) { nav.navigate(Routes.googleTrends(sg.keyword, geo, range)) }
-                            GhostButton("Library", Modifier.weight(1f), Icons.Outlined.TravelExplore) { nav.navigate(Routes.trends(sg.keyword)) }
-                            GhostButton("Ads", Modifier.weight(1f), Icons.Outlined.Campaign) { nav.navigate(Routes.adSpy(sg.keyword)) }
-                        }
-                    }
-                }
-            }
-        }
-        if (signals.isEmpty()) item { Empty("Trends load nahi hue", "Upar \"Refresh\" dabayein (internet on rakhein).", Icons.Outlined.QueryStats) }
     }
 }
 
@@ -218,43 +187,53 @@ private fun GoogleTab(nav: NavHostController) {
 private fun MetaTab(nav: NavHostController) {
     val app = LocalApp.current
     val s by app.settings.state.collectAsState()
-    val stores by app.repo.stores().collectAsState(initial = emptyList())
     val ads by app.repo.ads().collectAsState(initial = emptyList())
-    var kw by rememberSaveable { mutableStateOf("") }
+    var kw by rememberSaveable { mutableStateOf(s.seedList.firstOrNull() ?: "air fryer") }
+    var query by rememberSaveable { mutableStateOf(kw) }
     var country by rememberSaveable { mutableStateOf("PK") }
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item {
-            Hero {
-                Text("Meta Ad Library — app ke andar", color = Ink, style = MaterialTheme.typography.titleMedium)
-                Text("Jo ad 7+ din se chal raha hai wo bik raha hai. \"Auto scan\" ads save karta hai, din ginta hai aur model se supplier price match karta hai.", color = Muted, style = MaterialTheme.typography.labelSmall)
-                Gap(10.dp)
-                Field(kw, { kw = it }, "Product keyword")
-                Gap(8.dp)
-                ChipRow(listOf("PK" to "Pakistan", "US" to "USA", "GB" to "UK", "AE" to "UAE", "SA" to "Saudi"), country) { country = it }
-                Gap(10.dp)
-                GoldButton("Ads dekho", Modifier.fillMaxWidth(), Icons.Outlined.Campaign) { if (kw.isNotBlank()) nav.navigate(Routes.adSpy(kw.trim(), country)) }
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            SearchBar(kw, { kw = it }, "Product keyword") { query = kw.trim() }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { ChipRow(listOf("PK" to "Pakistan", "US" to "USA", "GB" to "UK", "AE" to "UAE", "SA" to "Saudi"), country) { country = it } }
+                TextButton(onClick = { nav.navigate(Routes.ADS) }) { Text("Winners (${ads.size})", color = Brass, fontWeight = FontWeight.Bold) }
             }
         }
-        item { Row(Modifier.horizontalScrollSafe(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { s.seedList.take(10).forEach { k -> GhostButton(k) { nav.navigate(Routes.adSpy(k, country)) } } } }
-        item { Section("Competitors ke ads") }
-        item {
-            Row(Modifier.horizontalScrollSafe(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                stores.filter { it.isCompetitor && it.enabled }.forEach { st -> GhostButton(st.name, icon = Icons.Outlined.Storefront) { nav.navigate(Routes.adSpy(st.adQuery.ifBlank { st.name }, "PK", st.id)) } }
+        Gap(4.dp)
+        AdLibraryPanel(query, country, 0, Modifier.weight(1f).fillMaxWidth())
+    }
+}
+
+@Composable
+private fun SearchBar(value: String, onChange: (String) -> Unit, hint: String, onGo: () -> Unit) {
+    OutlinedTextField(value, onChange, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
+        placeholder = { Text(hint, maxLines = 1) }, leadingIcon = { Icon(Icons.Outlined.Search, null, tint = Gold) },
+        trailingIcon = { TextButton(onClick = onGo) { Text("Dekho", color = Gold, fontWeight = FontWeight.Bold) } },
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onGo() }),
+        colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Gold, unfocusedBorderColor = Line, focusedContainerColor = Card, unfocusedContainerColor = Card, focusedTextColor = Ink, unfocusedTextColor = Ink))
+}
+
+/** A live web page (Google Trends) inside the tab. */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun LiveWeb(url: String, modifier: Modifier) {
+    var web by remember { mutableStateOf<WebView?>(null) }
+    var progress by remember { mutableIntStateOf(0) }
+    DisposableEffect(Unit) { onDispose { web?.destroy() } }
+    LaunchedEffect(url) { web?.let { if (it.url != url) it.loadUrl(url) } }
+    Column(modifier) {
+        if (progress in 1..99) LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth(), color = Gold, trackColor = Card2)
+        AndroidView(factory = { c ->
+            WebView(c).apply {
+                settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+                settings.loadWithOverviewMode = true; settings.useWideViewPort = true
+                webChromeClient = object : WebChromeClient() { override fun onProgressChanged(v: WebView?, p: Int) { progress = p } }
+                webViewClient = WebViewClient()
+                loadUrl(url)
+                web = this
             }
-        }
-        item { Section("Winning ads (${ads.size} saved)", "Sab") { nav.navigate(Routes.ADS) } }
-        items(ads.sortedByDescending { it.daysRunning }.take(8), key = { it.id }) { a ->
-            Glass(padding = 10.dp, onClick = { nav.navigate(Routes.ADS) }) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Thumb(a.imageUrl, 54.dp); WGap(10.dp)
-                    Column(Modifier.weight(1f)) {
-                        Text(a.text.lineSequence().firstOrNull().orEmpty(), color = Ink, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(a.page.ifBlank { a.query }, color = Muted, style = MaterialTheme.typography.labelSmall)
-                    }
-                    Tag("${a.daysRunning} din", if (a.daysRunning >= 7) Green else Gold)
-                }
-            }
-        }
+        }, modifier = Modifier.fillMaxSize())
     }
 }
 

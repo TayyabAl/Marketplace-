@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
@@ -111,12 +112,8 @@ fun HomeScreen(nav: NavHostController) {
             }
         }
         // ---- the road ----
-        item { Section("\$${s.targetUsd} ka raasta") }
-        item {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(22.dp)).padding(vertical = 6.dp)) {
-                steps.forEachIndexed { i, st -> RoadRow(i + 1, st, i == nextIdx, i == steps.lastIndex) }
-            }
-        }
+        item { RoadStrip(steps, nextIdx) }
+        item { NextCard(nextIdx + 1, steps[nextIdx]) }
         item {
             if (busy != null) Glass { Text(busy.orEmpty(), color = Gold, style = MaterialTheme.typography.labelMedium); Gap(6.dp); LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold, trackColor = Card2) }
             else GoldButton("Market scan karo", Modifier.fillMaxWidth(), Icons.Outlined.Radar) { scan() }
@@ -152,6 +149,57 @@ fun HomeScreen(nav: NavHostController) {
 }
 
 private class RoadStep(val icon: ImageVector, val title: String, val status: String, val done: Boolean, val go: () -> Unit)
+
+private val SHORT = listOf("Hunt", "Price", "Design", "Live", "Alerts", "Earn")
+
+/** The 6 steps as one compact line: ✓ done, ● now, ○ later. */
+@Composable
+private fun RoadStrip(steps: List<RoadStep>, next: Int) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Card).border(1.dp, Line, RoundedCornerShape(20.dp)).padding(horizontal = 8.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            steps.forEachIndexed { i, st ->
+                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f).height(2.dp).background(if (i == 0) Color.Transparent else if (i <= next) Brass else Line))
+                        Box(Modifier.weight(1f).height(2.dp).background(if (i == steps.lastIndex) Color.Transparent else if (i < next) Brass else Line))
+                    }
+                    Box(Modifier.size(if (i == next) 38.dp else 30.dp).clip(CircleShape)
+                        .background(if (st.done) Green else if (i == next) Gold else Card2)
+                        .border(if (i == next) 2.dp else 1.dp, if (i == next) Brass else Line, CircleShape)
+                        .clickable(onClick = st.go), contentAlignment = Alignment.Center) {
+                        Icon(if (st.done) Icons.Outlined.Check else st.icon, null, tint = if (st.done || i == next) Color.White else Muted, modifier = Modifier.size(if (i == next) 20.dp else 16.dp))
+                    }
+                }
+            }
+        }
+        Gap(6.dp)
+        Row(Modifier.fillMaxWidth()) {
+            SHORT.forEachIndexed { i, l ->
+                Text(l, color = if (i == next) Gold else Muted, style = MaterialTheme.typography.labelSmall, fontWeight = if (i == next) FontWeight.Bold else FontWeight.Medium,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+/** One big card: what to do now. */
+@Composable
+private fun NextCard(n: Int, st: RoadStep) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card).border(1.5.dp, Brass, RoundedCornerShape(22.dp)).padding(16.dp)) {
+        Text("AGLA KAAM • QADAM $n / 6", color = Brass, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+        Gap(6.dp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(Card2), contentAlignment = Alignment.Center) { Icon(st.icon, null, tint = Gold, modifier = Modifier.size(26.dp)) }
+            WGap(12.dp)
+            Column(Modifier.weight(1f)) {
+                Text(st.title, color = Ink, style = MaterialTheme.typography.titleLarge)
+                Text(st.status, color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Gap(12.dp)
+        GoldButton("Shuru karo", Modifier.fillMaxWidth(), Icons.Outlined.ArrowForward, onClick = st.go)
+    }
+}
 
 @Composable
 private fun RoadRow(n: Int, st: RoadStep, next: Boolean, last: Boolean) {

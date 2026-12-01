@@ -71,7 +71,51 @@ fun SuppliersList(nav: NavHostController) {
                 }
             }
         }
+        if (stores.any { it.lastError.contains("Connection failed", true) || it.lastError.contains("internet", true) }) item { NetDoctor() }
         items(stores, key = { it.id }) { st -> StoreCard(st, nav) { scope.launch { busy = st.name; app.repo.sync(st) { p, n -> busy = "${st.name}: page $p • $n" }; busy = null } } }
+    }
+}
+
+/** Finds out whether the phone / app has internet, and opens the right setting. */
+@Composable
+private fun NetDoctor() {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var result by remember { mutableStateOf<List<Pair<String, Boolean>>?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    Glass(highlight = true) {
+        Text("Websites se connection nahi ho raha", color = Red, style = MaterialTheme.typography.titleSmall)
+        Text("Check karte hain masla phone ka hai, app ki permission ka, ya website ka.", color = Muted, style = MaterialTheme.typography.labelSmall)
+        Gap(8.dp)
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Gold, trackColor = Card2)
+        else GoldButton(if (result == null) "Internet check karo" else "Dobara check", Modifier.fillMaxWidth(), Icons.Outlined.NetworkCheck) {
+            busy = true
+            scope.launch {
+                val app = ctx.applicationContext as com.tayyab.marketplace.MarketApp
+                fun ok(r: com.tayyab.marketplace.core.net.FetchResult) = r is com.tayyab.marketplace.core.net.FetchResult.Success
+                val g = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ok(com.tayyab.marketplace.core.net.HttpClient.fetchHtml("https://www.google.com/")) }
+                val j = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ok(com.tayyab.marketplace.core.net.HttpClient.fetchJson("https://japanelectronics.com.pk/products.json?limit=1")) }
+                val w = com.tayyab.marketplace.core.net.WebFetcher.text(app, "https://japanelectronics.com.pk/products.json?limit=1")?.trim()?.startsWith("{") == true
+                result = listOf("App se Google" to g, "App se Japan Electronics" to j, "Browser engine se Japan Electronics" to w)
+                busy = false
+            }
+        }
+        result?.let { r ->
+            Gap(8.dp)
+            r.forEach { (k, v) -> KV(k, if (v) "✓ chal raha" else "✗ nahi", if (v) Green else Red) }
+            Gap(6.dp)
+            val msg = when {
+                !r[0].second && !r[2].second -> "App ko internet nahi mil raha. Phone Settings → Apps → Marketplace 360 → \"Restrict data usage\" mein Wi-Fi aur Mobile data dono ON karein, Battery saver band karein, phir dobara Sync."
+                r[2].second && !r[1].second -> "Normal raasta band hai lekin browser engine se data aa raha hai — app ab khud isi raaste se sync karegi. \"Sab sync\" dabayein."
+                r[0].second && !r[1].second && !r[2].second -> "Internet theek hai, lekin aap ka network / ISP is website (Shopify) ko rok raha hai. Wi-Fi ki jagah mobile data (ya ulta) try karein."
+                else -> "Sab theek hai — \"Sab sync\" dabayein."
+            }
+            Text(msg, color = Ink, style = MaterialTheme.typography.bodySmall)
+            Gap(8.dp)
+            GhostButton("App ki settings kholo", Modifier.fillMaxWidth(), Icons.Outlined.Settings) {
+                runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        }
     }
 }
 
