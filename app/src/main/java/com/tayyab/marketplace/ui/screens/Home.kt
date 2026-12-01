@@ -68,8 +68,8 @@ fun HomeScreen(nav: NavHostController) {
     val steps = listOf(
         RoadStep(Icons.Outlined.TravelExplore, "Product hunt", if (itemCount == 0) "Market scan karein — products aayenge" else "$itemCount products library mein • trends dekhein", itemCount > 0 && listings.isNotEmpty()) { if (itemCount == 0) scan() else nav.tab(Routes.TRENDS) },
         RoadStep(Icons.Outlined.Calculate, "Price suggest", if (listings.isEmpty()) "Pehle product chunein" else "$priced / ${listings.size} products ki price set", listings.isNotEmpty() && priced == listings.size) { nav.tab(if (listings.isEmpty()) Routes.TRENDS else Routes.PRODUCTS) },
-        RoadStep(Icons.Outlined.Palette, "Image design", if (listings.isEmpty()) "—" else "$designed / ${listings.size} ki images tayyar", listings.isNotEmpty() && designed == listings.size) { nav.tab(Routes.PRODUCTS) },
-        RoadStep(Icons.Outlined.RocketLaunch, "Product live", if (listings.isEmpty()) "—" else "$live / ${listings.size} live (WhatsApp, Marketplace…)", listings.isNotEmpty() && live == listings.size) { nav.tab(Routes.PRODUCTS) },
+        RoadStep(Icons.Outlined.Palette, "Image design", if (listings.isEmpty()) "Product chunne ke baad" else "$designed / ${listings.size} ki images tayyar", listings.isNotEmpty() && designed == listings.size) { nav.tab(Routes.PRODUCTS) },
+        RoadStep(Icons.Outlined.RocketLaunch, "Product live", if (listings.isEmpty()) "Images ke baad" else "$live / ${listings.size} live (WhatsApp, Marketplace…)", listings.isNotEmpty() && live == listings.size) { nav.tab(Routes.PRODUCTS) },
         RoadStep(Icons.Outlined.NotificationsActive, "Price notification", if (alerts > 0) "$alerts naye alerts — dekhein" else "Price badle gi to yahan aur notification", alerts == 0 && live > 0) { nav.tab(Routes.PRODUCTS) },
         RoadStep(Icons.Outlined.Payments, "Earn \$${s.targetUsd}", "\$${goal.earned / 100 / s.usdRate.coerceAtLeast(1)} kamaye • ${if (goal.salesNeeded >= 9999) "—" else goal.salesNeeded.toString()} sales baqi", goal.progress >= 1f) { nav.tab(Routes.ORDERS) }
     )

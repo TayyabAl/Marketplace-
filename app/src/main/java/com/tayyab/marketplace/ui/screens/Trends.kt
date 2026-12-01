@@ -104,7 +104,7 @@ private fun LibraryTab(nav: NavHostController, initialQ: String) {
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             OutlinedTextField(q, { q = it }, singleLine = true, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-                placeholder = { Text("Product, brand, model ya SKU") }, leadingIcon = { Icon(Icons.Outlined.Search, null, tint = Gold) },
+                placeholder = { Text("Product / model / SKU", maxLines = 1) }, leadingIcon = { Icon(Icons.Outlined.Search, null, tint = Gold) },
                 trailingIcon = { TextButton(onClick = { applied = q.trim() }) { Text("Dhoondo", color = Gold) } },
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { applied = q.trim() }),
@@ -145,7 +145,7 @@ fun TrendCard(g: TrendGroup, onClick: () -> Unit) {
         Gap(8.dp)
         Row(Modifier.horizontalScrollSafe(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (g.demand > 0) Tag("🔥 Demand ${g.demand}", if (g.demand >= 60) Red else Amber)
-            Tag("${g.suppliers.size} supplier • ${g.competitors.size} competitor", Gold)
+            Tag(if (g.stores > 1) "${g.stores} stores mein" else "Sirf ${g.low?.storeName ?: g.offers.first().storeName}", Gold)
             Tag(if (g.inStock > 0) "Stock ✓ ${g.inStock}" else "Out of stock", if (g.inStock > 0) Green else Red)
             if (g.changeBp != 0L) Tag((if (g.changeBp < 0) "▼ " else "▲ ") + "%.1f%%".format(kotlin.math.abs(g.changeBp) / 100.0), if (g.changeBp < 0) Green else Red)
             if (g.maxDiscount > 0) Tag("Sale -${g.maxDiscount}%", Violet)

@@ -83,7 +83,7 @@ object TrendLibrary {
         val why = mutableListOf<String>()
         var demand = 0
         signals.filter { matchesKeyword(main.title, it.keyword) }.sortedByDescending { it.score }.take(3).forEach { s ->
-            demand = if (demand == 0) s.score else minOf(100, demand + s.score / 5)
+            demand = if (demand == 0) s.score else minOf(95, demand + s.score / 10)
             why += SignalSource.label(s.source) + ": " + s.keyword
         }
         val codes = if (key.startsWith("id")) emptyList() else listOf(key)
@@ -91,7 +91,7 @@ object TrendLibrary {
         val maxDays = myAds.maxOfOrNull { it.daysRunning } ?: 0
         if (myAds.isNotEmpty()) { demand = minOf(100, demand + 15 + minOf(20, maxDays)); why += "${myAds.size} FB ads (${maxDays} din)" }
         val stores = list.map { it.storeId }.distinct().size
-        if (stores >= 2) { demand = minOf(100, demand + 5 * (stores - 1)); why += "$stores stores bech rahe" }
+        if (stores >= 2) { if (demand > 0) demand = minOf(95, demand + minOf(10, 3 * (stores - 1))); why += "$stores stores bech rahe" }
         return TrendGroup(
             key = key, title = main.title, brand = list.firstOrNull { it.brand.isNotBlank() }?.brand.orEmpty(),
             category = list.firstOrNull { it.category.isNotBlank() }?.category.orEmpty(),
