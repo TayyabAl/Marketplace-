@@ -120,7 +120,11 @@ object TrendLibrary {
     fun keywordOf(title: String, brand: String): String {
         val codes = ModelCodes.extract(title).toSet()
         val words = title.replace(Regex("[()\\[\\],|/+\"-]"), " ").split(Regex("\\s+"))
-            .filter { w -> w.length > 1 && w.uppercase(Locale.ROOT).replace(".", "") !in codes && w.any { it.isLetter() } && w.lowercase(Locale.ROOT) !in stopWords }
+            .filter { w ->
+                val u = w.uppercase(Locale.ROOT).replace(".", "")
+                w.length > 1 && u !in codes && w.any { it.isLetter() } && w.lowercase(Locale.ROOT) !in stopWords &&
+                    !(codes.any { it.contains(u) } && (u.length <= 4 || u.any { it.isDigit() }))
+            }
             .map { it.lowercase(Locale.ROOT) }
         val b = brand.lowercase(Locale.ROOT)
         val product = words.filter { it != b }.take(2)
