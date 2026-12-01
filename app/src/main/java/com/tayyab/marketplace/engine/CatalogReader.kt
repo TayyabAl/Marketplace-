@@ -44,7 +44,7 @@ object CatalogReader {
     }
 
     /** [progress] is called with (page, itemsSoFar). */
-    fun read(homeUrl: String, platform: String, maxPages: Int = 60, progress: (Int, Int) -> Unit = { _, _ -> }): CatalogResult {
+    fun read(homeUrl: String, platform: String, maxPages: Int = 40, progress: (Int, Int) -> Unit = { _, _ -> }): CatalogResult {
         val base = baseOf(homeUrl)
         return when (platform) {
             Platform.SHOPIFY -> readShopify(base, maxPages, progress)
@@ -68,7 +68,7 @@ object CatalogReader {
         val all = LinkedHashMap<String, CatalogItem>()
         var partial = false
         for (page in 1..maxPages) {
-            when (val r = HttpClient.fetchJson("$base/products.json?limit=100&page=$page")) {
+            when (val r = HttpClient.fetchJson("$base/products.json?limit=250&page=$page")) {
                 is FetchResult.Failure -> {
                     if (page == 1) return CatalogResult.Error(r.message)
                     partial = true; break
@@ -79,7 +79,7 @@ object CatalogReader {
                     if (list.isEmpty()) break
                     list.forEach { all[it.key] = it }
                     progress(page, all.size)
-                    if (list.size < 100) break
+                    if (list.size < 250) break
                 }
             }
             if (page == maxPages) partial = true
