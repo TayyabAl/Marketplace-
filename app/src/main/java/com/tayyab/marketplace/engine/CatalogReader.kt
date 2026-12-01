@@ -18,7 +18,8 @@ data class CatalogItem(
     val imageUrl: String,
     val price: Long?,
     val oldPrice: Long?,
-    val available: Boolean
+    val available: Boolean,
+    val sku: String = ""
 )
 
 sealed class CatalogResult {
@@ -120,7 +121,8 @@ object CatalogReader {
                 imageUrl = img,
                 price = price,
                 oldPrice = compare?.takeIf { price != null && it > price },
-                available = if (variants.length() == 0) true else anyAvailable
+                available = if (variants.length() == 0) true else anyAvailable,
+                sku = best?.optString("sku").orEmpty().ifBlank { variants.optJSONObject(0)?.optString("sku").orEmpty() }.trim()
             )
         }
         return out
@@ -187,7 +189,8 @@ object CatalogReader {
                 imageUrl = img,
                 price = price,
                 oldPrice = regular?.takeIf { price != null && it > price },
-                available = p.optBoolean("is_in_stock", true)
+                available = p.optBoolean("is_in_stock", true),
+                sku = p.optString("sku").trim()
             )
         }
         return out

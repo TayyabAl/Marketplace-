@@ -26,7 +26,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = androidx.activity.SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = androidx.activity.SystemBarStyle.light(android.graphics.Color.WHITE, android.graphics.Color.WHITE)
+        )
         if (savedInstanceState == null) read(intent)
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -49,7 +52,7 @@ class MainActivity : ComponentActivity() {
         val it = i.getLongExtra(Notifier.EXTRA_ITEM, 0L)
         deepLink = when {
             l > 0 -> Routes.listing(l)
-            it > 0 -> Routes.opportunity(it)
+            it > 0 -> Routes.trendForItem(it)
             else -> deepLink
         }
     }

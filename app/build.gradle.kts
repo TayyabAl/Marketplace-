@@ -15,7 +15,7 @@ android {
         minSdk = 29
         targetSdk = 35
         versionCode = (System.getenv("MARKET_BUILD")?.toIntOrNull() ?: 1)
-        versionName = "1.0." + (System.getenv("MARKET_BUILD") ?: "0")
+        versionName = "2.0." + (System.getenv("MARKET_BUILD") ?: "0")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables { useSupportLibrary = true }
     }

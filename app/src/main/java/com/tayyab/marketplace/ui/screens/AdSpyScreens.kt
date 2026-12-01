@@ -39,7 +39,7 @@ import org.json.JSONTokener
 import kotlin.coroutines.resume
 
 object AdLibrary {
-    fun keywordUrl(q: String) = "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=PK&is_targeted_country=false&media_type=all&q=${Uri.encode(q)}&search_type=keyword_unordered"
+    fun keywordUrl(q: String, country: String = "PK") = "https://www.facebook.com/ads/library/?active_status=active&ad_type=all&country=$country&is_targeted_country=false&media_type=all&q=${Uri.encode(q)}&search_type=keyword_unordered"
     fun adUrl(id: String) = "https://www.facebook.com/ads/library/?id=$id"
 
     /** Reads the ad cards visible on the Ad Library page (what a person sees). */
@@ -97,7 +97,7 @@ private suspend fun WebView.eval(js: String): String? = suspendCancellableCorout
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun AdSpyScreen(nav: NavHostController, query: String, storeId: Long) {
+fun AdSpyScreen(nav: NavHostController, query: String, country: String, storeId: Long) {
     val app = LocalApp.current
     val scope = rememberCoroutineScope()
     var web by remember { mutableStateOf<WebView?>(null) }
@@ -114,7 +114,7 @@ fun AdSpyScreen(nav: NavHostController, query: String, storeId: Long) {
         return app.repo.saveAds(query, storeId.takeIf { it > 0 }, list)
     }
 
-    Page("FB Ads: $query", "Meta Ad Library • Pakistan • active", onBack = { nav.popBackStack() },
+    Page("Meta Ads: $query", "Ad Library • $country • active ads", onBack = { nav.popBackStack() },
         actions = { IconButton(onClick = { nav.navigate(Routes.ADS) }) { Icon(Icons.Outlined.Collections, "Saved", tint = Gold) } }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             if (progress in 1..99) LinearProgressIndicator({ progress / 100f }, Modifier.fillMaxWidth(), color = Gold, trackColor = Line)
@@ -126,7 +126,7 @@ fun AdSpyScreen(nav: NavHostController, query: String, storeId: Long) {
                     settings.loadWithOverviewMode = true; settings.useWideViewPort = true
                     webChromeClient = object : WebChromeClient() { override fun onProgressChanged(v: WebView?, p: Int) { progress = p } }
                     webViewClient = WebViewClient()
-                    loadUrl(AdLibrary.keywordUrl(query))
+                    loadUrl(AdLibrary.keywordUrl(query, country))
                     web = this
                 }
             }, modifier = Modifier.weight(1f).fillMaxWidth())
@@ -201,8 +201,8 @@ private fun AdCard(a: Ad, nav: NavHostController, onStar: () -> Unit, onDelete: 
         if (a.text.length > 200) TextButton(onClick = { more = !more }) { Text(if (more) "Kam" else "Poora text", color = Gold) }
         Gap(6.dp)
         Row(Modifier.horizontalScrollSafe(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            a.matchedItemId?.let { id -> GoldButton("Supplier price", icon = Icons.Outlined.Link) { nav.navigate(Routes.opportunity(id)) } }
-            GhostButton("Hunt", icon = Icons.Outlined.TravelExplore) { nav.navigate(Routes.hunt(a.modelKey.split(' ').firstOrNull()?.ifBlank { null } ?: a.query)) }
+            a.matchedItemId?.let { id -> GoldButton("Supplier price", icon = Icons.Outlined.Link) { nav.navigate(Routes.trendForItem(id)) } }
+            GhostButton("Library", icon = Icons.Outlined.TravelExplore) { nav.navigate(Routes.trends(a.modelKey.split(' ').firstOrNull()?.ifBlank { null } ?: a.query)) }
             GhostButton("FB", icon = Icons.Outlined.OpenInNew, onClick = onOpen)
             IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, null, tint = Muted) }
         }

@@ -80,7 +80,7 @@ fun Page(
     Scaffold(
         containerColor = Navy,
         contentWindowInsets = if (onBack != null) WindowInsets.navigationBars else WindowInsets(0, 0, 0, 0),
-        topBar = {
+        topBar = { Column {
             Row(
                 Modifier.fillMaxWidth().background(Navy).statusBarsPadding().padding(start = if (onBack != null) 4.dp else 18.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -92,7 +92,8 @@ fun Page(
                 }
                 actions()
             }
-        },
+            Box(Modifier.fillMaxWidth().height(1.dp).background(BrassSoft))
+        } },
         floatingActionButton = fab,
         content = content
     )
@@ -103,8 +104,8 @@ fun Glass(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding:
     val shape = RoundedCornerShape(20.dp)
     Column(
         modifier.fillMaxWidth().clip(shape)
-            .background(Brush.verticalGradient(listOf(Card2.copy(alpha = 0.95f), Card)))
-            .border(1.dp, if (highlight) Gold.copy(alpha = 0.7f) else Line.copy(alpha = 0.8f), shape)
+            .background(Card)
+            .border(if (highlight) 1.5.dp else 1.dp, if (highlight) Brass else Line, shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(padding),
         content = content
@@ -114,10 +115,11 @@ fun Glass(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, padding:
 @Composable
 fun Hero(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(26.dp)
-    Box(modifier.fillMaxWidth().clip(shape).background(HeroBrush).border(1.dp, Gold.copy(alpha = 0.35f), shape)) {
+    Box(modifier.fillMaxWidth().clip(shape).background(HeroBrush).border(1.5.dp, Brass.copy(alpha = 0.8f), shape)) {
         Canvas(Modifier.matchParentSize()) {
-            drawCircle(Gold.copy(alpha = 0.10f), size.width * 0.5f, Offset(size.width * 1.0f, 0f))
-            drawCircle(Violet.copy(alpha = 0.08f), size.width * 0.35f, Offset(0f, size.height))
+            drawCircle(Gold.copy(alpha = 0.07f), size.width * 0.5f, Offset(size.width * 1.0f, 0f))
+            drawCircle(Brass.copy(alpha = 0.10f), size.width * 0.3f, Offset(0f, size.height))
+            drawLine(Brass.copy(alpha = 0.5f), Offset(size.width * 0.06f, 1.5f), Offset(size.width * 0.5f, 1.5f), 2f)
         }
         Column(Modifier.fillMaxWidth().padding(18.dp), content = content)
     }
@@ -127,12 +129,12 @@ fun Hero(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> U
 fun GoldButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Row(
-        modifier.clip(shape).background(if (enabled) GoldBrush else Brush.linearGradient(listOf(Line, Line)))
+        modifier.clip(shape).background(if (enabled) GoldBrush else Brush.linearGradient(listOf(Muted.copy(alpha = 0.4f), Muted.copy(alpha = 0.4f)))).border(1.dp, if (enabled) Brass.copy(alpha = 0.7f) else Line, shape)
             .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 18.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
     ) {
-        if (icon != null) { Icon(icon, null, tint = Color(0xFF1A1200), modifier = Modifier.size(19.dp)); WGap(8.dp) }
-        Text(text, color = Color(0xFF1A1200), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
+        if (icon != null) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(19.dp)); WGap(8.dp) }
+        Text(text, color = Color.White, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -140,12 +142,12 @@ fun GoldButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? =
 fun GhostButton(text: String, modifier: Modifier = Modifier, icon: ImageVector? = null, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Row(
-        modifier.clip(shape).border(1.dp, if (enabled) Gold.copy(alpha = 0.6f) else Line, shape).clickable(enabled = enabled, onClick = onClick)
+        modifier.clip(shape).background(Card).border(1.dp, if (enabled) Gold.copy(alpha = 0.5f) else Line, shape).clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
     ) {
         if (icon != null) { Icon(icon, null, tint = Gold, modifier = Modifier.size(18.dp)); WGap(6.dp) }
-        Text(text, color = if (enabled) Gold2 else Muted, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, color = if (enabled) Gold else Muted, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -159,7 +161,7 @@ fun Tag(text: String, color: Color = Gold, modifier: Modifier = Modifier) {
 @Composable
 fun Thumb(ref: String?, size: Dp = 64.dp, modifier: Modifier = Modifier) {
     val shape = RoundedCornerShape(14.dp)
-    Box(modifier.size(size).clip(shape).background(Color.White), contentAlignment = Alignment.Center) {
+    Box(modifier.size(size).clip(shape).background(Color.White).border(1.dp, Line, shape), contentAlignment = Alignment.Center) {
         if (ref.isNullOrBlank()) Icon(Icons.Outlined.Inventory2, null, tint = Color(0xFFB0B8C6), modifier = Modifier.size(size / 2))
         else AsyncImage(ref, null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize().padding(4.dp))
     }
@@ -196,7 +198,7 @@ fun Stat(value: String, label: String, modifier: Modifier = Modifier, color: Col
 @Composable
 fun Section(title: String, action: String? = null, onAction: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(width = 4.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(GoldBrush))
+        Box(Modifier.size(width = 4.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).background(BrassBrush))
         WGap(8.dp)
         Text(title, style = MaterialTheme.typography.titleMedium, color = Ink, modifier = Modifier.weight(1f))
         if (action != null && onAction != null) TextButton(onClick = onAction) { Text(action, color = Gold) }
@@ -218,7 +220,7 @@ fun Field(value: String, onChange: (String) -> Unit, label: String, modifier: Mo
         value, onChange, label = { Text(label, maxLines = 1) }, modifier = modifier.fillMaxWidth(), singleLine = singleLine, minLines = minLines,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard), supportingText = hint?.let { { Text(it) } }, shape = RoundedCornerShape(14.dp),
         colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Gold, unfocusedBorderColor = Line, focusedLabelColor = Gold,
-            focusedContainerColor = Card, unfocusedContainerColor = Card, cursorColor = Gold)
+            focusedContainerColor = Card, unfocusedContainerColor = Card, cursorColor = Gold, focusedTextColor = Ink, unfocusedTextColor = Ink)
     )
 }
 
@@ -243,7 +245,7 @@ fun ChipRow(options: List<Pair<String, String>>, selected: String, onSelect: (St
             val sel = k == selected
             Box(Modifier.clip(RoundedCornerShape(50)).background(if (sel) Gold else Card).border(1.dp, if (sel) Gold else Line, RoundedCornerShape(50))
                 .clickable { onSelect(k) }.padding(horizontal = 14.dp, vertical = 7.dp)) {
-                Text(l, color = if (sel) Color(0xFF1A1200) else Ink, style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                Text(l, color = if (sel) Color.White else Ink, style = MaterialTheme.typography.labelMedium, maxLines = 1)
             }
         }
     }

@@ -116,7 +116,7 @@ class Repo(val db: AppDb, val settings: SettingsStore, private val notify: (List
             val mk = ModelCodes.key(ci.title)
             if (old == null) {
                 inserts += Item(storeId = store.id, key = ci.key, title = ci.title, brand = ci.brand, category = ci.category, modelKey = mk, url = ci.url,
-                    imageUrl = ci.imageUrl, price = ci.price, oldPrice = ci.oldPrice, available = ci.available, firstSeen = now, lastSeen = now)
+                    imageUrl = ci.imageUrl, price = ci.price, oldPrice = ci.oldPrice, available = ci.available, firstSeen = now, lastSeen = now, sku = ci.sku)
                 if (!first) added++
                 continue
             }
@@ -131,7 +131,7 @@ class Repo(val db: AppDb, val settings: SettingsStore, private val notify: (List
             if (old.available != ci.available) changedAt = now
             val upd = old.copy(title = ci.title, brand = ci.brand.ifBlank { old.brand }, category = ci.category.ifBlank { old.category }, modelKey = mk,
                 url = ci.url.ifBlank { old.url }, imageUrl = ci.imageUrl.ifBlank { old.imageUrl }, price = p ?: old.price, oldPrice = ci.oldPrice,
-                prevPrice = prev, available = ci.available, lastSeen = now, lastChangedAt = changedAt, gone = false)
+                prevPrice = prev, available = ci.available, lastSeen = now, lastChangedAt = changedAt, gone = false, sku = ci.sku.ifBlank { old.sku })
             updates += upd
             if (changedAt == now) changed += upd to old.price
         }
@@ -293,6 +293,60 @@ class Repo(val db: AppDb, val settings: SettingsStore, private val notify: (List
         )
         l = l.copy(description = CopyWriter.description(l, s))
         db.listings().insert(l)
+    }
+
+    // ---------------- Trend Library ----------------
+
+    suspend fun trendLibrary(q: String = ""): List<com.tayyab.marketplace.engine.TrendGroup> = withContext(Dispatchers.Default) {
+        val rows = db.items().searchOnce("", 30_000)
+        val all = com.tayyab.marketplace.engine.TrendLibrary.build(rows, db.signals().all(), db.ads().all())
+        if (q.isBlank()) all else all.filter { g -> matchesKeyword(g.title, q) || g.title.contains(q, true) || g.model.contains(q.uppercase(Locale.ROOT).replace(Regex("[^A-Z0-9]"), "")) || g.sku.equals(q.trim(), true) }
+    }
+
+    suspend fun trendGroup(key: String): Pair<com.tayyab.marketplace.engine.TrendGroup, com.tayyab.marketplace.engine.PriceTrend>? = withContext(Dispatchers.Default) {
+        var k = key
+        if (key.startsWith("item")) {
+            val r = key.removePrefix("item").toLongOrNull()?.let { db.items().row(it) } ?: return@withContext null
+            k = ModelCodes.strong(r.modelKey.split(' ').filter { it.isNotBlank() }).firstOrNull() ?: "id${r.id}"
+        }
+        val rows = if (k.startsWith("id")) listOfNotNull(k.removePrefix("id").toLongOrNull()?.let { db.items().row(it) }) else db.items().byModel(k)
+        if (rows.isEmpty()) return@withContext null
+        val g = com.tayyab.marketplace.engine.TrendLibrary.group(k, rows, db.signals().all(), db.ads().all())
+        val t = com.tayyab.marketplace.engine.TrendLibrary.trend(db.prices().forItems(rows.map { it.id }.take(900)))
+        g to t
+    }
+
+    suspend fun seo(keyword: String, brand: String) = withContext(Dispatchers.IO) { com.tayyab.marketplace.engine.TrendLibrary.seo(keyword, brand) }
+
+    /** "Ye bechna hai": my product from the cheapest in-stock supplier, price = cost + my profit + delivery + COD. */
+    suspend fun selectGroup(g: com.tayyab.marketplace.engine.TrendGroup, myProfit: Long): Long = withContext(Dispatchers.IO) {
+        val s = settings.current
+        val src = g.offers.firstOrNull { it.available && it.price != null && it.role != StoreRole.COMPETITOR } ?: g.offers.first { it.price != null }
+        val cost = src.price!!
+        val price = Pricing.prettyUp(Pricing.priceForProfit(myProfit, CostModel.of(cost, s)), s.roundTo)
+        val market = g.offers.filter { it.id != src.id && it.available && it.price != null }.minByOrNull { it.price!! }
+        val extra = fetchDetails(src.url)
+        val images = (listOf(src.imageUrl, g.image) + extra.first).filter { it.isNotBlank() }.distinct().take(8)
+        val code = "M360-" + settings.nextSeq("listing_seq").toString().padStart(4, '0')
+        val high = g.offers.mapNotNull { it.price }.maxOrNull()
+        var l = Listing(code = code, title = CopyWriter.title(g.title, g.brand), brand = g.brand, model = g.model, category = g.category,
+            features = extra.second.joinToString("\n"), images = images.joinToString("\n"), price = price, oldPrice = high?.takeIf { it > price },
+            cost = cost, supplierItemId = src.id, supplierName = src.storeName, supplierUrl = src.url, marketLow = market?.price, marketStore = market?.storeName.orEmpty(),
+            demandScore = g.demand, oppScore = g.demand, stage = 3, myProfit = myProfit)
+        l = l.copy(description = CopyWriter.description(l, s))
+        db.listings().insert(l)
+    }
+
+    suspend fun setMyPrice(id: Long, profit: Long?, price: Long?) = db.listings().setPrice(id, profit, price, System.currentTimeMillis())
+
+    /** Mark the product live / not live on a platform. */
+    suspend fun setLive(id: Long, platform: String, live: Boolean, url: String = "") {
+        val l = db.listings().get(id) ?: return
+        val map = Platforms.parse(l.platforms).toMutableMap()
+        if (live) map[platform] = System.currentTimeMillis() to url else map.remove(platform)
+        db.listings().setPlatforms(id, Platforms.format(map), System.currentTimeMillis())
+        if (platform == Platforms.WHATSAPP && live) db.listings().update(db.listings().get(id)!!.copy(waPostedAt = System.currentTimeMillis()))
+        if (platform == Platforms.MARKETPLACE && live) db.listings().update(db.listings().get(id)!!.copy(fbPostedAt = System.currentTimeMillis()))
     }
 
     /** Images + short feature lines from a supplier product page (Shopify JSON or page metadata). */

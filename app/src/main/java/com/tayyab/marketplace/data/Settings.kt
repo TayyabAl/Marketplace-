@@ -31,7 +31,7 @@ data class AppSettings(
     val minItemPrice: Long = 150_000,    // Rs 1,500
     val seeds: String = "air fryer, heater, geyser, blender, iron, kettle, vacuum cleaner, LED TV, microwave, water dispenser",
     val syncHours: Int = 6,
-    val posterTemplate: String = "midnight_gold",
+    val posterTemplate: String = "blue_gold",
     val language: String = "UR"         // listing text: UR (Roman Urdu) / EN
 ) {
     val targetPkrPaisa: Long get() = targetUsd.toLong() * usdRate * 100

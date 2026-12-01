@@ -67,7 +67,8 @@ data class Item(
     val firstSeen: Long = System.currentTimeMillis(),
     val lastSeen: Long = System.currentTimeMillis(),
     val lastChangedAt: Long? = null,
-    val gone: Boolean = false
+    val gone: Boolean = false,
+    val sku: String = ""
 ) {
     val discountPct: Int get() = if (price == null || oldPrice == null || oldPrice <= price || oldPrice <= 0) 0 else (((oldPrice - price) * 100) / oldPrice).toInt()
 }
@@ -97,7 +98,8 @@ data class ItemRow(
     val prevPrice: Long?,
     val available: Boolean,
     val firstSeen: Long,
-    val lastChangedAt: Long?
+    val lastChangedAt: Long?,
+    val sku: String = ""
 ) {
     val discountPct: Int get() = if (price == null || oldPrice == null || oldPrice <= price || oldPrice <= 0) 0 else (((oldPrice - price) * 100) / oldPrice).toInt()
 }
@@ -183,6 +185,10 @@ data class Listing(
     val inquiries: Int = 0,
     /** Process step this product is on: 2 = Details & price, 3 = Images, 4 = Market. */
     val stage: Int = 2,
+    /** Platforms where it is live: one per line "PLATFORM|postedAt|url". */
+    val platforms: String = "",
+    /** Profit I want per sale (paisa); price = cost + profit + delivery + COD. */
+    val myProfit: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
 ) {
@@ -263,3 +269,19 @@ data class Event(
     val read: Boolean = false,
     val at: Long = System.currentTimeMillis()
 )
+
+
+/** Where a product is live. Stored in Listing.platforms as lines "KEY|millis|url". */
+object Platforms {
+    const val WHATSAPP = "WHATSAPP"; const val MARKETPLACE = "MARKETPLACE"; const val INSTAGRAM = "INSTAGRAM"; const val FB_PAGE = "FB_PAGE"
+    const val DARAZ = "DARAZ"; const val OLX = "OLX"; const val SHOPIFY = "SHOPIFY"; const val ETSY = "ETSY"
+    val all = listOf(WHATSAPP, MARKETPLACE, INSTAGRAM, FB_PAGE, DARAZ, OLX, SHOPIFY, ETSY)
+    fun label(k: String) = when (k) {
+        WHATSAPP -> "WhatsApp"; MARKETPLACE -> "FB Marketplace"; INSTAGRAM -> "Instagram"; FB_PAGE -> "FB Page / Ads"
+        DARAZ -> "Daraz"; OLX -> "OLX"; SHOPIFY -> "Shopify"; else -> "Etsy"
+    }
+    fun parse(s: String): Map<String, Pair<Long, String>> = s.lines().mapNotNull { line ->
+        val p = line.split('|'); if (p.size < 2 || p[0].isBlank()) null else p[0] to ((p[1].toLongOrNull() ?: 0L) to p.drop(2).joinToString("|"))
+    }.toMap()
+    fun format(m: Map<String, Pair<Long, String>>) = m.entries.joinToString("\n") { "${it.key}|${it.value.first}|${it.value.second}" }
+}

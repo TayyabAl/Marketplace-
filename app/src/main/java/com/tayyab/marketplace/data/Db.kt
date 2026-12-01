@@ -13,7 +13,7 @@ import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
 
 private const val ITEM_ROW = """SELECT i.id, i.storeId, s.name AS storeName, s.role AS role, i.title, i.brand, i.category, i.modelKey, i.url, i.imageUrl,
-    i.price, i.oldPrice, i.prevPrice, i.available, i.firstSeen, i.lastChangedAt FROM items i JOIN stores s ON s.id = i.storeId"""
+    i.price, i.oldPrice, i.prevPrice, i.available, i.firstSeen, i.lastChangedAt, i.sku FROM items i JOIN stores s ON s.id = i.storeId"""
 
 @Dao
 interface StoreDao {
@@ -59,6 +59,7 @@ interface ItemDao {
 @Dao
 interface ItemPriceDao {
     @Query("SELECT * FROM item_prices WHERE itemId = :itemId ORDER BY at ASC") fun observe(itemId: Long): Flow<List<ItemPrice>>
+    @Query("SELECT * FROM item_prices WHERE itemId IN (:ids) ORDER BY at ASC") suspend fun forItems(ids: List<Long>): List<ItemPrice>
     @Insert suspend fun insertAll(p: List<ItemPrice>)
     @Query("DELETE FROM item_prices WHERE at < :before") suspend fun prune(before: Long)
 }
@@ -96,6 +97,8 @@ interface ListingDao {
     @Query("UPDATE listings SET images = :images, updatedAt = :now WHERE id = :id") suspend fun setImages(id: Long, images: String, now: Long)
     @Query("UPDATE listings SET posterFile = :f, updatedAt = :now WHERE id = :id") suspend fun setPoster(id: Long, f: String, now: Long)
     @Query("UPDATE listings SET videoFile = :f, updatedAt = :now WHERE id = :id") suspend fun setVideo(id: Long, f: String, now: Long)
+    @Query("UPDATE listings SET platforms = :p, status = 'LIVE', stage = 4, updatedAt = :now WHERE id = :id") suspend fun setPlatforms(id: Long, p: String, now: Long)
+    @Query("UPDATE listings SET myProfit = :profit, price = :price, updatedAt = :now WHERE id = :id") suspend fun setPrice(id: Long, profit: Long?, price: Long?, now: Long)
     @Insert suspend fun insert(l: Listing): Long
     @Update suspend fun update(l: Listing)
     @Delete suspend fun delete(l: Listing)
@@ -127,9 +130,17 @@ val MIGRATION_1_2 = object : androidx.room.migration.Migration(1, 2) {
     }
 }
 
+val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+    override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE items ADD COLUMN sku TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE listings ADD COLUMN platforms TEXT NOT NULL DEFAULT ''")
+        db.execSQL("ALTER TABLE listings ADD COLUMN myProfit INTEGER")
+    }
+}
+
 @Database(
     entities = [Store::class, Item::class, ItemPrice::class, Signal::class, Ad::class, Listing::class, Order::class, Event::class],
-    version = 2,
+    version = 3,
     exportSchema = true
 )
 abstract class AppDb : RoomDatabase() {
@@ -144,6 +155,6 @@ abstract class AppDb : RoomDatabase() {
 
     companion object {
         fun build(context: Context): AppDb =
-            Room.databaseBuilder(context.applicationContext, AppDb::class.java, "m360.db").addMigrations(MIGRATION_1_2).build()
+            Room.databaseBuilder(context.applicationContext, AppDb::class.java, "m360.db").addMigrations(MIGRATION_1_2, MIGRATION_2_3).build()
     }
 }
