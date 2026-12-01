@@ -39,9 +39,11 @@ sleep 170
 adb exec-out screencap -p > out/home_after_scan.png
 adb shell input swipe 360 1200 360 400 400; sleep 2
 adb exec-out screencap -p > out/home_scrolled.png
-adb shell input tap $((W * 3 / 8)) $Y; sleep 10; adb exec-out screencap -p > out/trends.png
-adb shell input tap 360 760; sleep 12; adb exec-out screencap -p > out/trend_detail.png
-adb shell input swipe 360 1300 360 300 400; sleep 2; adb exec-out screencap -p > out/trend_detail2.png
+adb shell input tap $((W * 3 / 8)) $Y; sleep 15; adb exec-out screencap -p > out/trends.png
+adb shell input tap 360 271; sleep 30; adb exec-out screencap -p > out/google.png
+adb shell input tap 570 271; sleep 35; adb exec-out screencap -p > out/meta.png
+adb shell input tap 150 271; sleep 10
+adb shell input tap 360 900; sleep 15; adb exec-out screencap -p > out/trend_detail.png
 adb shell input keyevent 4; sleep 3
 adb shell input tap $((W * 5 / 8)) $Y; sleep 6; adb exec-out screencap -p > out/products.png
 adb shell input tap $((W * 7 / 8)) $Y; sleep 6; adb exec-out screencap -p > out/orders.png
