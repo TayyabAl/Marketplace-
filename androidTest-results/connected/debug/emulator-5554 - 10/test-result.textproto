@@ -1,0 +1,172 @@
+# 2026-12-01T04:49:33.993235335Z:
+test_suite_meta_data {
+  scheduled_test_case_count: 3
+}
+test_status: PASSED
+test_result {
+  test_case {
+    test_class: "DeviceTest"
+    test_package: "com.tayyab.marketplace"
+    test_method: "posterRendersAllFormats"
+    start_time {
+      seconds: 1796100572
+      nanos: 687000000
+    }
+    end_time {
+      seconds: 1796100572
+      nanos: 757000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/Marketplace-/Marketplace-/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/logcat-com.tayyab.marketplace.DeviceTest-posterRendersAllFormats.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/Marketplace-/Marketplace-/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/Marketplace-/Marketplace-/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/Marketplace-/Marketplace-/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+test_result {
+  test_case {
+    test_class: "DeviceTest"
+    test_package: "com.tayyab.marketplace"
+    test_method: "databaseAndDefaults"
+    start_time {
+      seconds: 1796100572
+      nanos: 770000000
+    }
+    end_time {
+      seconds: 1796100572
+      nanos: 771000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/Marketplace-/Marketplace-/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/logcat-com.tayyab.marketplace.DeviceTest-databaseAndDefaults.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/Marketplace-/Marketplace-/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/Marketplace-/Marketplace-/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/Marketplace-/Marketplace-/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+test_result {
+  test_case {
+    test_class: "DeviceTest"
+    test_package: "com.tayyab.marketplace"
+    test_method: "videoEncodesMp4"
+    start_time {
+      seconds: 1796100572
+      nanos: 772000000
+    }
+    end_time {
+      seconds: 1796100573
+      nanos: 249000000
+    }
+  }
+  test_status: PASSED
+  output_artifact {
+    label {
+      label: "logcat"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/Marketplace-/Marketplace-/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/logcat-com.tayyab.marketplace.DeviceTest-videoEncodesMp4.txt"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/Marketplace-/Marketplace-/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/device-info.pb"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.meminfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/Marketplace-/Marketplace-/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/meminfo"
+    }
+  }
+  output_artifact {
+    label {
+      label: "device-info.cpuinfo"
+      namespace: "android"
+    }
+    source_path {
+      path: "/home/runner/work/Marketplace-/Marketplace-/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/cpuinfo"
+    }
+  }
+}
+output_artifact {
+  label {
+    label: "test-results.log"
+    namespace: "com.google.testing.platform.runtime.android.driver.AndroidInstrumentationDriver"
+  }
+  source_path {
+    path: "/home/runner/work/Marketplace-/Marketplace-/app/build/outputs/androidTest-results/connected/debug/emulator-5554 - 10/testlog/test-results.log"
+  }
+  type: TEST_DATA
+  mime_type: "text/plain"
+}

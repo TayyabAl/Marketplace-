@@ -1,0 +1,2 @@
+12-01 04:49:33.181  3616  3637 I TestRunner: started: databaseAndDefaults(com.tayyab.marketplace.DeviceTest)
+12-01 04:49:33.196  3616  3637 I TestRunner: finished: databaseAndDefaults(com.tayyab.marketplace.DeviceTest)

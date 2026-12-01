@@ -1,0 +1,2 @@
+12-01 04:49:33.106  3616  3637 I TestRunner: started: posterRendersAllFormats(com.tayyab.marketplace.DeviceTest)
+12-01 04:49:33.179  3616  3637 I TestRunner: finished: posterRendersAllFormats(com.tayyab.marketplace.DeviceTest)

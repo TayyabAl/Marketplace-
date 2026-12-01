@@ -1,0 +1,6 @@
+12-01 04:48:10.097 E/BackupHelper( 2074): Caused by: android.system.ErrnoException: open failed: ENOENT (No such file or directory)
+12-01 04:48:31.082 D/AndroidRuntime( 3481): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-01 04:48:31.090 I/AndroidRuntime( 3481): Using default boot image
+12-01 04:48:31.090 I/AndroidRuntime( 3481): Leaving lock profiling enabled
+12-01 04:48:31.127 D/AndroidRuntime( 3481): Calling main entry com.android.commands.input.Input
+12-01 04:48:31.131 D/AndroidRuntime( 3481): Shutting down VM

@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='UTF-8' ?>
+<testsuite name="com.tayyab.marketplace.DeviceTest" tests="3" failures="0" errors="0" skipped="0" time="1.243" timestamp="2026-12-01T04:49:33" hostname="localhost">
+  <properties>
+    <property name="device" value="emulator-5554 - 10" />
+    <property name="flavor" value="" />
+    <property name="project" value=":app" />
+  </properties>
+  <testcase name="posterRendersAllFormats" classname="com.tayyab.marketplace.DeviceTest" time="0.057" />
+  <testcase name="databaseAndDefaults" classname="com.tayyab.marketplace.DeviceTest" time="0.0" />
+  <testcase name="videoEncodesMp4" classname="com.tayyab.marketplace.DeviceTest" time="0.468" />
+</testsuite>

@@ -1,0 +1,7 @@
+Starting: Intent { cmp=com.tayyab.marketplace/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: com.tayyab.marketplace/.MainActivity
+TotalTime: 795
+WaitTime: 797
+Complete

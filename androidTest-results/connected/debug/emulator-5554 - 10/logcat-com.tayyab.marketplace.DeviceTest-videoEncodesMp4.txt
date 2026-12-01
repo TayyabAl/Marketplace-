@@ -1,0 +1,26 @@
+12-01 04:49:33.197  3616  3637 I TestRunner: started: videoEncodesMp4(com.tayyab.marketplace.DeviceTest)
+12-01 04:49:33.207  3616  3647 I OMXClient: IOmx service obtained
+12-01 04:49:33.208  1779  2281 I OMXMaster: makeComponentInstance(OMX.google.h264.encoder) in android.hardwar process
+12-01 04:49:33.213  3616  3647 I ACodec  : [OMX.google.h264.encoder] using color format 0x13 in place of 0x7f420888
+12-01 04:49:33.213  3616  3647 I ACodec  : setupAVCEncoderParameters with [profile: Baseline] [level: Level41]
+12-01 04:49:33.213  3616  3647 I ACodec  : [OMX.google.h264.encoder] cannot encode color aspects. Ignoring.
+12-01 04:49:33.214  3616  3647 I ACodec  : [OMX.google.h264.encoder] cannot encode HDR static metadata. Ignoring.
+12-01 04:49:33.214  3616  3647 I ACodec  : setupVideoEncoder succeeded
+12-01 04:49:33.214  1779  2281 E OMXNodeInstance: getConfig(0xe935c360:google.h264.encoder, ConfigLatency(0x6f800005)) ERROR: Undefined(0x80001001)
+12-01 04:49:33.214  1779  2281 E OMXNodeInstance: getConfig(0xe935c360:google.h264.encoder, ConfigAndroidVendorExtension(0x6f100004)) ERROR: Undefined(0x80001001)
+12-01 04:49:33.217  1779  3649 D SoftAVCEnc: Params width 576 height 1024 level 41 colorFormat 0
+12-01 04:49:33.243  3616  3637 I MPEG4Writer: limits: 4294967295/0 bytes/us, bit rate: -1 bps and the estimated moov size 3192 bytes
+12-01 04:49:33.255  3616  3653 I MPEG4Writer: setStartTimestampUs: 0
+12-01 04:49:33.255  3616  3653 I MPEG4Writer: Earliest track starting time: 0
+12-01 04:49:33.650  3616  3653 I MPEG4Writer: Received total/0-length (48/0) buffers and encoded 48 frames. - Video
+12-01 04:49:33.650  3616  3637 D MPEG4Writer: Video track stopping. Stop source
+12-01 04:49:33.650  3616  3637 D MPEG4Writer: Video track source stopping
+12-01 04:49:33.650  3616  3637 D MPEG4Writer: Video track source stopped
+12-01 04:49:33.650  3616  3637 D MPEG4Writer: Video track stopped. Stop source
+12-01 04:49:33.650  3616  3637 D MPEG4Writer: Stopping writer thread
+12-01 04:49:33.650  3616  3652 D MPEG4Writer: 0 chunks are written in the last batch
+12-01 04:49:33.650  3616  3637 D MPEG4Writer: Writer thread stopped
+12-01 04:49:33.650  3616  3637 I MPEG4Writer: Ajust the moov start time from 0 us -> 0 us
+12-01 04:49:33.651  3616  3637 D MPEG4Writer: Video track stopping. Stop source
+12-01 04:49:33.651  3616  3637 I M360_TEST: video 2s took 451 ms, size 494533
+12-01 04:49:33.651  3616  3637 I TestRunner: finished: videoEncodesMp4(com.tayyab.marketplace.DeviceTest)
